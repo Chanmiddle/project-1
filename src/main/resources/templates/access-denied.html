@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Access Denied - NAVCOM</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>body { font-family: 'Poppins', sans-serif; }</style>
+</head>
+<body class="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-50 via-indigo-50 to-white p-6">
+    <main class="w-full max-w-md">
+        <section class="bg-white rounded-2xl shadow-lg border border-gray-100 p-8 text-center">
+            <div class="text-5xl text-indigo-600 mb-4"><i class="fa-solid fa-lock"></i></div>
+            <p class="text-indigo-600 text-xs font-bold uppercase tracking-widest mb-2">Access Denied</p>
+            <h1 class="text-2xl font-extrabold text-gray-900 mb-3">Admin permission required</h1>
+            <p class="text-gray-500 mb-6">Your signed-in account is not allowed to load or interact with administrative tools.</p>
+            <div class="space-y-3">
+                <a class="block w-full py-3 bg-indigo-600 text-white font-bold rounded-lg hover:bg-indigo-700 transition shadow-md" href="/portal"><i class="fa-solid fa-home mr-2"></i> Return to Portal</a>
+                <a class="block w-full py-3 border border-gray-300 text-gray-600 font-bold rounded-lg hover:bg-gray-50 transition" href="/login"><i class="fa-solid fa-sign-in-alt mr-2"></i> Sign in with another account</a>
+            </div>
+        </section>
+    </main>
+    <script>if (window.lucide) lucide.createIcons();</script>
+</body>
+</html>

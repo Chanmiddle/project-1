@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Driver Tracking - NAVCOM</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link th:href="@{/css/navcom.css}" rel="stylesheet">
+    <style>
+        body { font-family: 'Poppins', sans-serif; }
+        .map-panel { min-height: 480px; width: 100%; overflow: hidden; border-radius: 1rem; }
+        @media (max-width: 767.98px) { .map-panel { min-height: 320px; } }
+    </style>
+</head>
+<body class="bg-gray-50 flex flex-col min-h-screen">
+    <div th:replace="~{fragments/common :: navbar}"></div>
+
+    <main class="flex-grow container mx-auto px-6 py-8">
+        <div class="flex flex-col md:flex-row justify-between gap-3 mb-6">
+            <div>
+                <p class="text-indigo-600 text-xs font-bold uppercase tracking-widest mb-1">Drivers</p>
+                <h1 class="text-3xl font-extrabold text-gray-900 mb-1">Driver Tracking</h1>
+                <p class="text-gray-500">View active drivers with available live coordinates for transport assignments.</p>
+            </div>
+            <a class="px-5 py-2.5 bg-indigo-600 text-white font-bold rounded-lg hover:bg-indigo-700 transition shadow-md self-start text-sm flex items-center gap-2" href="/drivers/tracking"><i class="fa-solid fa-rotate"></i> Refresh Tracking</a>
+        </div>
+
+        <div id="driverMap" class="map-panel bg-white shadow-lg mb-6"></div>
+
+        <section class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
+            <div class="p-6">
+                <div class="flex justify-between items-center gap-3 mb-4">
+                    <div>
+                        <h2 class="text-xl font-bold text-gray-800">Available Drivers</h2>
+                        <p class="text-gray-500 text-sm">Operational driver list for dispatch review.</p>
+                    </div>
+                    <span class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs font-bold rounded-full" th:text="${#lists.size(drivers)}">0</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="border-b border-gray-100">
+                                <th class="text-left py-3 px-4 text-gray-400 text-xs font-bold uppercase tracking-wider">Driver</th>
+                                <th class="text-left py-3 px-4 text-gray-400 text-xs font-bold uppercase tracking-wider">Phone</th>
+                                <th class="text-left py-3 px-4 text-gray-400 text-xs font-bold uppercase tracking-wider">Vehicle</th>
+                                <th class="text-left py-3 px-4 text-gray-400 text-xs font-bold uppercase tracking-wider">Capacity</th>
+                                <th class="text-left py-3 px-4 text-gray-400 text-xs font-bold uppercase tracking-wider">Status</th>
+                                <th class="text-left py-3 px-4 text-gray-400 text-xs font-bold uppercase tracking-wider">Coordinates</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:if="${#lists.isEmpty(drivers)}"><td colspan="6" class="text-center text-gray-400 py-8">No active drivers with known coordinates.</td></tr>
+                            <tr th:each="driver : ${drivers}" class="border-b border-gray-50 hover:bg-gray-50">
+                                <td class="py-4 px-4"><div class="font-semibold text-gray-800" th:text="${driver.firstName + ' ' + driver.lastName}">Driver Name</div><div class="text-gray-400 text-xs" th:text="${driver.email}">email@example.com</div></td>
+                                <td class="py-4 px-4 text-gray-600" th:text="${driver.phoneNumber}">Phone</td>
+                                <td class="py-4 px-4"><div th:text="${driver.vehicleType}">Vehicle</div><div class="text-gray-400 text-xs" th:text="${driver.vehicleRegistrationNumber}">Registration</div></td>
+                                <td class="py-4 px-4 text-gray-600" th:text="${driver.vehicleCapacity}">4</td>
+                                <td class="py-4 px-4"><span class="px-3 py-1 bg-green-100 text-green-700 text-xs font-bold rounded-full" th:text="${driver.availabilityStatus}">AVAILABLE</span></td>
+                                <td class="py-4 px-4 text-gray-500 text-xs"><span th:text="${driver.currentLatitude}">0</span>, <span th:text="${driver.currentLongitude}">0</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <div th:replace="~{fragments/common :: footer}"></div>
+
+    <script th:inline="javascript">const drivers = [[${drivers}]];</script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        let driverMap, userDot;
+        document.addEventListener("DOMContentLoaded", function () {
+            const dc = [-6.7924, 39.2083];
+            driverMap = L.map("driverMap", { center: dc, zoom: 12, zoomControl: true });
+            L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(driverMap);
+            const bounds = L.latLngBounds(); let has = false;
+            drivers.forEach(function (d) {
+                if (!d.currentLatitude || !d.currentLongitude) return;
+                L.circleMarker([Number(d.currentLatitude), Number(d.currentLongitude)], { radius: 9, fillColor: "#059669", fillOpacity: 1, color: "#ffffff", weight: 3 }).addTo(driverMap).bindTooltip(d.firstName + " " + d.lastName).bindPopup("<strong>" + esc(d.firstName + " " + d.lastName) + "</strong><br>" + esc(d.vehicleType) + "<br>" + esc(d.phoneNumber));
+                bounds.extend([Number(d.currentLatitude), Number(d.currentLongitude)]); has = true;
+            });
+            if (has && bounds.isValid()) driverMap.fitBounds(bounds, { padding: [30, 30] });
+            requestUserLocation();
+        });
+        function requestUserLocation() {
+            if (!navigator.geolocation) return;
+            navigator.geolocation.getCurrentPosition(
+                function (p) {
+                    var pos = [p.coords.latitude, p.coords.longitude];
+                    if (userDot) driverMap.removeLayer(userDot);
+                    userDot = L.circleMarker(pos, { radius: 10, fillColor: "#4f46e5", fillOpacity: 1, color: "#ffffff", weight: 3 }).addTo(driverMap).bindTooltip("Your location").bindPopup("<strong>You are here</strong>");
+                    driverMap.setView(pos, 14);
+                },
+                function () {},
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+            );
+        }
+        function esc(v) { return String(v).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;"); }
+    </script>
+    <script>if (window.lucide) lucide.createIcons();</script>
+</body>
+</html>

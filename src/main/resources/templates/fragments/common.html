@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+    <nav th:fragment="navbar" class="bg-indigo-900 text-white shadow-lg relative z-50">
+        <div class="container mx-auto px-6 py-4 flex justify-between items-center">
+            <a href="/portal" class="text-2xl font-bold flex items-center gap-2">
+                <i class="fa-solid fa-hotel text-yellow-400"></i>
+                <span>NAVCOM</span>
+            </a>
+            <button id="nav-menu-btn" class="md:hidden text-2xl p-1" aria-label="Toggle menu">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+            <div id="nav-links" class="hidden flex-col items-stretch gap-3 absolute top-full left-0 right-0 bg-indigo-900 px-6 pb-5 pt-2 shadow-xl border-t border-white/10 md:flex md:flex-row md:items-center md:gap-6 md:static md:bg-transparent md:px-0 md:pb-0 md:pt-0 md:shadow-none md:border-0">
+                <a href="/portal" class="hover:text-indigo-300 transition py-1"><i class="fa-solid fa-home mr-1"></i> Home</a>
+                <a href="/portal" class="hover:text-indigo-300 transition py-1"><i class="fa-solid fa-bed mr-1"></i> Rooms</a>
+                <a href="/drivers/tracking" class="hover:text-indigo-300 transition py-1"><i class="fa-solid fa-truck mr-1"></i> Drivers</a>
+                <a href="/zanzibar-realtime" class="hover:text-indigo-300 transition py-1"><i class="fa-solid fa-earth-africa mr-1"></i> Zanzibar Live</a>
+                <span id="nav-links-auth" style="display:none">
+                    <a href="/admin/dashboard" class="px-4 py-2 bg-yellow-500 text-indigo-900 rounded hover:bg-yellow-400 transition font-semibold"><i class="fa-solid fa-shield-alt mr-1"></i> Dashboard</a>
+                    <a href="/logout" id="logoutBtn" class="px-4 py-2 border border-red-400 text-red-300 rounded hover:bg-red-500 hover:text-white transition"><i class="fa-solid fa-sign-out-alt mr-1"></i> Logout</a>
+                </span>
+                <span id="nav-links-guest">
+                    <a href="/login" class="px-4 py-2 border border-white rounded hover:bg-white hover:text-indigo-900 transition"><i class="fa-solid fa-sign-in-alt mr-1"></i> Login</a>
+                    <a href="/register/user" class="px-4 py-2 bg-indigo-600 rounded hover:bg-indigo-500 transition"><i class="fa-solid fa-user-plus mr-1"></i> Register</a>
+                </span>
+            </div>
+        </div>
+    </nav>
+
+    <div th:fragment="hero" class="relative bg-gray-900 overflow-hidden">
+        <div class="relative px-6 py-20 sm:px-12 lg:px-16 text-center">
+            <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white mb-4">
+                Welcome to <span class="text-yellow-400">NAVCOM</span>
+            </h1>
+            <p class="mt-3 max-w-xl text-lg text-gray-200 mx-auto">
+                Find nearby hotels and guest houses, book rooms, and arrange driver transport.
+            </p>
+        </div>
+    </div>
+
+    <footer th:fragment="footer" class="bg-gray-800 text-gray-400 py-6 text-center">
+        <p>&copy; 2026 NAVCOM Accommodation Finder. All rights reserved.</p>
+    </footer>
+
+    <script>
+        (function() {
+            var token = localStorage.getItem('navcomAuthToken') || sessionStorage.getItem('navcomAuthToken');
+            var guestEl = document.getElementById('nav-links-guest');
+            var authEl = document.getElementById('nav-links-auth');
+            if (token && guestEl && authEl) {
+                guestEl.style.display = 'none';
+                authEl.style.display = 'flex';
+                authEl.style.flexDirection = window.innerWidth < 768 ? 'column' : 'row';
+                authEl.style.alignItems = window.innerWidth < 768 ? 'stretch' : 'center';
+                authEl.style.gap = '0.75rem';
+            }
+            var btn = document.getElementById('nav-menu-btn');
+            var menu = document.getElementById('nav-links');
+            if (btn && menu) {
+                btn.addEventListener('click', function() {
+                    menu.classList.toggle('hidden');
+                    menu.classList.toggle('flex');
+                });
+            }
+        })();
+    </script>
+</body>
+</html>

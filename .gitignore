@@ -1,0 +1,96 @@
+### IntelliJ IDEA ###
+out/
+!**/src/main/**/out/
+!**/src/test/**/out/
+.kotlin
+
+### Eclipse ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+bin/
+!**/src/main/**/bin/
+!**/src/test/**/bin/
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+### VS Code ###
+.vscode/
+
+### Mac OS ###
+.DS_Store
+
+### Security - Secrets & API Keys ###
+# Development properties (may contain sensitive data)
+application-dev.properties
+application-local.properties
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Secret/credential files
+*.secret
+secrets/
+credentials/
+private/
+
+# Configuration files with sensitive data
+config/secrets/
+config/*.key
+config/*.pem
+
+# OS-specific secrets
+.DS_Store
+Thumbs.db
+
+# IDE secrets
+.idea/vcs.xml
+.idea/workspace.xml
+.vscode/settings.json
+
+# Maven/Gradle build artifacts (could contain unencrypted secrets)
+target/
+build/
+.gradle/
+
+# Log files (may contain sensitive info)
+logs/
+*.log
+
+# Database files
+*.db
+*.sqlite
+
+### Spring Boot ###
+/.mvn/wrapper/maven-wrapper.jar
+!/.mvn/wrapper/maven-wrapper.properties
+/.mvn/wrapper/
+
+### Node ###
+node_modules/
+frontend/node_modules/
+
+### Tools & SDKs ###
+.tools/
+frontend/dist/
+
+### Application-specific secrets ###
+# Never commit API keys, even in dev files
+# Use environment variables instead
+application.properties~
+*.bak
+*.backup
+
+# Docker secrets
+.dockerignore

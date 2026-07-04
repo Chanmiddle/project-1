@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>NAVCOM Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link th:href="@{/css/dashboard.css}" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+    <script th:src="@{/js/dashboard-shell.js}" defer></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background: linear-gradient(to right, #e0f2fe, #fef3c7, #fce7f3); }
+        .dashboard-sidebar { background: linear-gradient(to bottom, #0f172a, #1e3a8a, #0284c7); color: white; }
+        .dash-link { transition: all 0.25s ease-in-out; }
+        .dash-link:hover { background-color: rgba(255,255,255,0.15); transform: translateX(4px); }
+        .dash-link.active { background: linear-gradient(to right, #06b6d4, #3b82f6); box-shadow: 0 0 12px rgba(6, 182, 212, 0.6); font-weight: 600; }
+        .dash-header-clr { background: #0f172a; color: white; }
+        .dash-header-clr i { color: #38bdf8; }
+        .brand-gradient { background: linear-gradient(to right, #06b6d4, #3b82f6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-weight: 800; letter-spacing: 1px; }
+        #dashboard-map { min-height: 430px; width: 100%; border-radius: 0.75rem; }
+    </style>
+</head>
+<body class="auth-pending" th:attr="data-role=${currentRole ?: 'enduser'}">
+<div class="flex min-h-screen">
+    <aside id="sidebar" class="dashboard-sidebar w-64 flex-shrink-0 fixed inset-y-0 left-0 z-30 flex flex-col transform -translate-x-full md:translate-x-0 shadow-xl transition-transform duration-300">
+        <div class="flex items-center justify-center p-6 border-b border-white/20">
+            <i data-lucide="hotel" class="w-8 h-8 mr-3 text-yellow-300"></i>
+            <h1 class="text-xl font-bold tracking-wide">NAVCOM</h1>
+        </div>
+        <nav class="flex-1 min-h-0 overflow-y-auto px-4 py-6 space-y-1">
+            <a href="/admin/dashboard" class="dash-link flex items-center p-3 rounded-lg active"><i data-lucide="layout-dashboard" class="w-5 h-5 mr-3"></i> Dashboard</a>
+            <a href="/rooms" class="dash-link flex items-center p-3 rounded-lg"><i data-lucide="bed-double" class="w-5 h-5 mr-3"></i> Rooms</a>
+            <a href="/users" class="dash-link flex items-center p-3 rounded-lg"><i data-lucide="users" class="w-5 h-5 mr-3"></i> Users</a>
+            <a href="/snapshots" class="dash-link flex items-center p-3 rounded-lg"><i data-lucide="camera" class="w-5 h-5 mr-3"></i> Snapshots</a>
+            <a href="/settings" class="dash-link flex items-center p-3 rounded-lg"><i data-lucide="settings" class="w-5 h-5 mr-3"></i> Settings</a>
+            <a href="/reports" class="dash-link flex items-center p-3 rounded-lg"><i data-lucide="bar-chart-3" class="w-5 h-5 mr-3"></i> Reports</a>
+            <a href="/support" class="dash-link flex items-center p-3 rounded-lg"><i data-lucide="life-buoy" class="w-5 h-5 mr-3"></i> Support</a>
+            <a href="/help" class="dash-link flex items-center p-3 rounded-lg"><i data-lucide="circle-help" class="w-5 h-5 mr-3"></i> Help</a>
+            <a href="/portal" class="dash-link flex items-center p-3 rounded-lg"><i data-lucide="external-link" class="w-5 h-5 mr-3"></i> Portal</a>
+        </nav>
+        <div class="shrink-0 px-4 py-6 border-t border-white/20">
+            <form action="/logout" method="post">
+                <button type="submit" class="w-full dash-link flex items-center p-3 rounded-lg text-red-200 hover:bg-red-500 hover:text-white transition"><i data-lucide="log-out" class="w-5 h-5 mr-3"></i> Logout</button>
+            </form>
+        </div>
+    </aside>
+
+    <div id="sidebar-backdrop" class="fixed inset-0 bg-black/50 z-20 hidden md:hidden"></div>
+
+    <div class="flex-1 flex flex-col md:ml-64">
+        <header class="dash-header-clr shadow p-4 flex items-center justify-between sticky top-0 z-20">
+            <div class="flex items-center space-x-4">
+                <button id="menu-button" class="mr-2 md:hidden"><i data-lucide="menu" class="w-6 h-6"></i></button>
+                <span class="brand-gradient text-lg">Admin Panel</span>
+            </div>
+            <div class="flex items-center space-x-4">
+                <div class="relative group">
+                    <div class="flex items-center gap-2 cursor-pointer">
+                        <span class="text-sm font-semibold hidden md:block" id="dashboard-profile-name" th:text="${currentUser != null ? currentUser.firstName() + ' ' + currentUser.lastName() : 'Signed In'}">Signed In</span>
+                        <span class="w-10 h-10 rounded-full bg-indigo-600 flex items-center justify-center text-white font-bold text-sm shadow-md" th:text="${currentUser != null ? #strings.substring(currentUser.firstName(), 0, 1) + #strings.substring(currentUser.lastName(), 0, 1) : 'U'}">U</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="flex-1 p-6 md:p-8 overflow-y-auto">
+            <div class="bg-slate-900 min-h-screen p-8 rounded-xl text-white border border-slate-800 shadow-2xl">
+                <div class="flex justify-between items-end mb-10">
+                    <div>
+                        <h1 class="text-4xl font-extrabold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-blue-500 to-purple-600 uppercase drop-shadow-lg">
+                            Performance Overview
+                        </h1>
+                        <p class="text-slate-400 text-sm mt-2 flex items-center gap-2">
+                            <span class="relative flex h-3 w-3"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span><span class="relative inline-flex rounded-full h-3 w-3 bg-green-500"></span></span>
+                            Live System Metrics
+                        </p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
+                    <div class="bg-slate-800/50 backdrop-blur-sm p-6 rounded-2xl border border-slate-700/50 shadow-lg hover:shadow-blue-500/10 transition duration-300 group">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-blue-400 text-xs font-bold uppercase tracking-widest mb-1">Registered Hotels</p>
+                                <h2 class="text-4xl font-black text-white mt-1 mb-2 tracking-tight" id="metric-request-websites" th:text="${totalRegisteredHotels ?: 0}">0</h2>
+                            </div>
+                            <div class="p-3 bg-blue-500/10 rounded-xl border border-blue-500/20 group-hover:bg-blue-500/20 transition"><i data-lucide="building" class="w-6 h-6 text-blue-400"></i></div>
+                        </div>
+                    </div>
+                    <div class="bg-slate-800/50 backdrop-blur-sm p-6 rounded-2xl border border-slate-700/50 shadow-lg hover:shadow-purple-500/10 transition duration-300 group">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-purple-400 text-xs font-bold uppercase tracking-widest mb-1">Active Drivers</p>
+                                <h2 class="text-4xl font-black text-white mt-1 mb-2 tracking-tight" id="metric-request-media" th:text="${totalActiveDrivers ?: 0}">0</h2>
+                            </div>
+                            <div class="p-3 bg-purple-500/10 rounded-xl border border-purple-500/20 group-hover:bg-purple-500/20 transition"><i data-lucide="truck" class="w-6 h-6 text-purple-400"></i></div>
+                        </div>
+                    </div>
+                    <div class="bg-slate-800/50 backdrop-blur-sm p-6 rounded-2xl border border-slate-700/50 shadow-lg hover:shadow-orange-500/10 transition duration-300 group">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-orange-400 text-xs font-bold uppercase tracking-widest mb-1">Room Assets</p>
+                                <h2 class="text-4xl font-black text-white mt-1 mb-2 tracking-tight" id="metric-devices">0</h2>
+                            </div>
+                            <div class="p-3 bg-orange-500/10 rounded-xl border border-orange-500/20 group-hover:bg-orange-500/20 transition"><i data-lucide="bed-double" class="w-6 h-6 text-orange-400"></i></div>
+                        </div>
+                    </div>
+                    <div class="bg-slate-800/50 backdrop-blur-sm p-6 rounded-2xl border border-slate-700/50 shadow-lg hover:shadow-emerald-500/10 transition duration-300 group">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-emerald-400 text-xs font-bold uppercase tracking-widest mb-1">Asset Alerts</p>
+                                <h2 class="text-4xl font-black text-white mt-1 mb-2 tracking-tight" id="metric-device-alerts">0</h2>
+                            </div>
+                            <div class="p-3 bg-emerald-500/10 rounded-xl border border-emerald-500/20 group-hover:bg-emerald-500/20 transition"><i data-lucide="bell" class="w-6 h-6 text-emerald-400"></i></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-2 bg-slate-800/50 backdrop-blur-sm p-6 rounded-2xl border border-slate-700/50 shadow-lg">
+                        <h3 class="text-lg font-bold text-white mb-2">Live Asset Map</h3>
+                        <p class="text-xs text-slate-400 mb-4" id="map-status">Synchronizing coordinates from database records...</p>
+                        <div id="dashboard-map" role="application" aria-label="Map showing active asset markers"></div>
+                    </div>
+                    <div class="bg-slate-800/50 backdrop-blur-sm p-6 rounded-2xl border border-slate-700/50 shadow-lg">
+                        <h3 class="text-lg font-bold text-white mb-4">Location Feed</h3>
+                        <div class="space-y-3">
+                            <div class="bg-slate-700/30 rounded-xl p-4"><p class="text-xs text-slate-400 uppercase font-bold tracking-wider">Scope</p><p class="text-white font-semibold mt-1" th:text="${isAdmin} ? 'All assets' : 'Personal assets'">All assets</p></div>
+                            <div class="bg-slate-700/30 rounded-xl p-4"><p class="text-xs text-slate-400 uppercase font-bold tracking-wider">Marker Source</p><p class="text-white font-semibold mt-1" id="geo-permission">SQL database</p></div>
+                            <div class="bg-slate-700/30 rounded-xl p-4"><p class="text-xs text-slate-400 uppercase font-bold tracking-wider">Latitude</p><p class="text-white font-semibold mt-1" id="geo-latitude">-6.79240</p></div>
+                            <div class="bg-slate-700/30 rounded-xl p-4"><p class="text-xs text-slate-400 uppercase font-bold tracking-wider">Longitude</p><p class="text-white font-semibold mt-1" id="geo-longitude">39.20830</p></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-6 bg-slate-800/50 backdrop-blur-sm rounded-2xl border border-slate-700/50 shadow-lg overflow-hidden">
+                    <div class="p-6 border-b border-slate-700/50">
+                        <h3 class="text-lg font-bold text-white">Activity</h3>
+                        <p class="text-xs text-slate-400 mt-1">Administrative summary rows across platform activity.</p>
+                    </div>
+                    <div class="overflow-x-auto p-6">
+                        <table class="w-full text-sm">
+                            <thead>
+                                <tr class="border-b border-slate-700/50">
+                                    <th class="text-left py-3 px-4 text-slate-400 text-xs font-bold uppercase tracking-wider">#</th>
+                                    <th class="text-left py-3 px-4 text-slate-400 text-xs font-bold uppercase tracking-wider">Workspace Item</th>
+                                    <th class="text-left py-3 px-4 text-slate-400 text-xs font-bold uppercase tracking-wider">Status</th>
+                                    <th class="text-left py-3 px-4 text-slate-400 text-xs font-bold uppercase tracking-wider">User</th>
+                                </tr>
+                            </thead>
+                            <tbody id="latest-websites-body">
+                                <tr class="border-b border-slate-800">
+                                    <td class="py-4 px-4 text-slate-400">1</td>
+                                    <td class="py-4 px-4"><strong class="text-white">Awaiting activity synchronization</strong></td>
+                                    <td class="py-4 px-4"><span class="px-3 py-1 bg-blue-500/20 text-blue-400 text-xs font-bold rounded-full">Loading</span></td>
+                                    <td class="py-4 px-4 text-slate-300" th:text="${currentUser != null ? currentUser.firstName() : 'User'}">User</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<script>
+    lucide.createIcons();
+
+    const menuButton = document.getElementById('menu-button');
+    const sidebar = document.getElementById('sidebar');
+    const backdrop = document.getElementById('sidebar-backdrop');
+
+    const openSidebar = () => { sidebar.classList.remove('-translate-x-full'); if(backdrop) backdrop.classList.remove('hidden'); };
+    const closeSidebar = () => { sidebar.classList.add('-translate-x-full'); if(backdrop) backdrop.classList.add('hidden'); };
+
+    if(menuButton) menuButton.addEventListener('click', openSidebar);
+    if(backdrop) backdrop.addEventListener('click', closeSidebar);
+
+    document.addEventListener("DOMContentLoaded", function () {
+        if (typeof initDashboardMap === "function") { initDashboardMap(); }
+        connectWebSocket();
+    });
+
+    let stompClient = null;
+
+    function connectWebSocket() {
+        const socket = new SockJS('/ws-realtime');
+        stompClient = Stomp.over(socket);
+        stompClient.connect({}, function(frame) {
+            console.log('Connected to real-time: ' + frame.command);
+
+            stompClient.subscribe('/topic/admin/bookings', function(message) {
+                const data = JSON.parse(message.body);
+                showNotification(data);
+                refreshActivityTable();
+                refreshMap();
+            });
+
+            stompClient.subscribe('/topic/admin/metrics/refresh', function() {
+                refreshMetrics();
+                refreshMap();
+            });
+
+            stompClient.subscribe('/topic/admin/accommodations', function(message) {
+                const data = JSON.parse(message.body);
+                showNotification(data);
+                refreshMetrics();
+                refreshMap();
+            });
+        }, function(error) {
+            console.log('WebSocket connection error, retrying in 10s...');
+            setTimeout(connectWebSocket, 10000);
+        });
+    }
+
+    function showNotification(data) {
+        const container = document.getElementById('notification-container') || createNotificationContainer();
+        const notif = document.createElement('div');
+        notif.className = 'bg-blue-600 text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-3 transform transition-all duration-300 animate-slide-in';
+        notif.innerHTML = '<i data-lucide="bell" class="w-5 h-5 flex-shrink-0"></i><span class="text-sm font-medium">' + getNotificationText(data) + '</span>';
+        container.appendChild(notif);
+        lucide.createIcons();
+        setTimeout(function() { notif.classList.add('opacity-0', 'translate-x-full'); setTimeout(function() { notif.remove(); }, 500); }, 5000);
+    }
+
+    function createNotificationContainer() {
+        const div = document.createElement('div');
+        div.id = 'notification-container';
+        div.className = 'fixed top-4 right-4 z-50 space-y-2 max-w-sm';
+        document.body.appendChild(div);
+        return div;
+    }
+
+    function getNotificationText(data) {
+        switch(data.type) {
+            case 'NEW_BOOKING': return 'New booking #' + data.bookingId + ' by ' + (data.customerName || 'guest') + ' at ' + (data.accommodationName || 'property');
+            case 'BOOKING_STATUS_CHANGE': return 'Booking #' + data.bookingId + ' status changed to ' + (data.newStatus || 'updated');
+            case 'ACCOMMODATION_UPDATE': return (data.action || 'Updated') + ': ' + (data.accommodationName || 'property');
+            default: return 'System update received';
+        }
+    }
+
+    function refreshMetrics() {
+        fetch('/admin/dashboard/metrics')
+            .then(function(r) { return r.json(); })
+            .then(function(m) {
+                document.getElementById('metric-request-websites').textContent = m.totalRegisteredHotels || 0;
+                document.getElementById('metric-request-media').textContent = m.totalActiveDrivers || 0;
+                document.getElementById('metric-devices').textContent = m.totalRooms || 0;
+                document.getElementById('metric-device-alerts').textContent = m.pendingApplications || 0;
+            })
+            .catch(function() {});
+    }
+
+    function refreshActivityTable() {
+        fetch('/admin/dashboard/bookings/latest')
+            .then(function(r) { return r.json(); })
+            .then(function(rows) {
+                var tbody = document.getElementById('latest-websites-body');
+                tbody.innerHTML = '';
+                if (!rows || rows.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" class="py-8 text-center text-slate-500">No recent activity</td></tr>';
+                    return;
+                }
+                rows.forEach(function(row, i) {
+                    var tr = document.createElement('tr');
+                    tr.className = 'border-b border-slate-800';
+                    var badgeColor = 'bg-yellow-500/20 text-yellow-400';
+                    if (row.bookingStatus === 'CONFIRMED') badgeColor = 'bg-green-500/20 text-green-400';
+                    else if (row.bookingStatus === 'COMPLETED') badgeColor = 'bg-blue-500/20 text-blue-400';
+                    else if (row.bookingStatus === 'CANCELLED') badgeColor = 'bg-red-500/20 text-red-400';
+                    tr.innerHTML = '<td class="py-4 px-4 text-slate-400">' + (i + 1) + '</td><td class="py-4 px-4"><strong class="text-white">' + escapeHtml(row.customerName || '') + '</strong><span class="block text-xs text-slate-500">' + escapeHtml(row.accommodationName || '') + ' - ' + escapeHtml(row.roomName || '') + '</span></td><td class="py-4 px-4"><span class="px-3 py-1 ' + badgeColor + ' text-xs font-bold rounded-full">' + (row.bookingStatus || 'UNKNOWN') + '</span></td><td class="py-4 px-4 text-slate-300">' + (row.bookingStatus === 'PENDING' ? 'Action needed' : 'Auto') + '</td>';
+                    tbody.appendChild(tr);
+                });
+            })
+            .catch(function() {});
+    }
+
+    function refreshMap() {
+        if (typeof loadDashboardMarkers === "function") {
+            loadDashboardMarkers();
+        }
+    }
+
+    function escapeHtml(v) {
+        return String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+    }
+</script>
+</body>
+</html>

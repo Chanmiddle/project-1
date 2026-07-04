@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>NAVCOM Login</title>
+    <script>
+        window.tailwind = window.tailwind || {};
+        window.tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        display: ["Outfit", "ui-sans-serif", "system-ui"],
+                        body: ["Manrope", "ui-sans-serif", "system-ui"]
+                    },
+                    boxShadow: {
+                        glass: "0 24px 80px rgba(3, 18, 38, 0.38)"
+                    }
+                }
+            }
+        };
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Outfit:wght@700;800;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --auth-sky: #91c8ee;
+            --auth-ocean: #124571;
+            --auth-ink: #071827;
+            --auth-layer-one: rgba(10, 52, 86, 0.66);
+            --auth-layer-two: rgba(8, 40, 70, 0.82);
+            --auth-layer-three: rgba(4, 25, 48, 0.95);
+            --auth-glass: rgba(255, 255, 255, 0.15);
+            --auth-glass-line: rgba(255, 255, 255, 0.32);
+        }
+
+        .auth-theme-nature {
+            --auth-bg:
+                radial-gradient(circle at 16% 14%, rgba(255, 255, 255, 0.46), transparent 20rem),
+                linear-gradient(180deg, #b9ddf5 0%, #7fb7dd 44%, #2d6c9e 100%);
+        }
+
+        .auth-theme-fintech {
+            --auth-bg:
+                radial-gradient(circle at 80% 14%, rgba(92, 225, 230, 0.35), transparent 18rem),
+                linear-gradient(135deg, #071827 0%, #103554 48%, #e8f3f7 100%);
+            --auth-layer-one: rgba(35, 115, 150, 0.42);
+            --auth-layer-two: rgba(9, 46, 70, 0.72);
+            --auth-layer-three: rgba(3, 15, 28, 0.94);
+        }
+
+        .auth-theme-healthcare {
+            --auth-bg:
+                radial-gradient(circle at 18% 18%, rgba(255, 255, 255, 0.75), transparent 20rem),
+                linear-gradient(135deg, #dff9f7 0%, #8cd7dd 46%, #2d7794 100%);
+            --auth-layer-one: rgba(60, 148, 158, 0.38);
+            --auth-layer-two: rgba(22, 101, 118, 0.62);
+            --auth-layer-three: rgba(10, 57, 79, 0.9);
+        }
+
+        .auth-theme-minimal {
+            --auth-bg:
+                radial-gradient(circle at 74% 24%, rgba(255, 255, 255, 0.65), transparent 18rem),
+                linear-gradient(135deg, #eaf2f7 0%, #9fc3d9 48%, #244e70 100%);
+            --auth-layer-one: rgba(255, 255, 255, 0.22);
+            --auth-layer-two: rgba(49, 91, 123, 0.35);
+            --auth-layer-three: rgba(17, 42, 62, 0.68);
+        }
+
+        .auth-canvas {
+            background: var(--auth-bg);
+        }
+
+        .auth-illustration {
+            position: absolute;
+            inset: auto 0 0;
+            height: 54vh;
+            pointer-events: none;
+        }
+
+        .auth-theme-nature .auth-illustration::before,
+        .auth-theme-nature .auth-illustration::after {
+            content: "";
+            position: absolute;
+            inset: auto -8vw 0;
+            height: 82%;
+            background-repeat: repeat-x;
+            background-size: 520px 100%;
+            opacity: 0.98;
+        }
+
+        .auth-theme-nature .auth-illustration::before {
+            bottom: 12%;
+            background-image:
+                linear-gradient(135deg, transparent 0 38%, var(--auth-layer-one) 38% 42%, transparent 42%),
+                linear-gradient(45deg, transparent 0 36%, var(--auth-layer-one) 36% 41%, transparent 41%),
+                linear-gradient(160deg, transparent 0 48%, var(--auth-layer-one) 48% 53%, transparent 53%);
+            filter: blur(0.3px);
+        }
+
+        .auth-theme-nature .auth-illustration::after {
+            background-image:
+                linear-gradient(135deg, transparent 0 34%, var(--auth-layer-two) 34% 39%, transparent 39%),
+                linear-gradient(45deg, transparent 0 32%, var(--auth-layer-two) 32% 38%, transparent 38%),
+                linear-gradient(155deg, transparent 0 46%, var(--auth-layer-three) 46% 52%, transparent 52%);
+        }
+
+        .auth-theme-fintech .auth-illustration,
+        .auth-theme-healthcare .auth-illustration,
+        .auth-theme-minimal .auth-illustration {
+            background:
+                linear-gradient(115deg, transparent 0 18%, var(--auth-layer-one) 18% 19%, transparent 19% 44%, var(--auth-layer-two) 44% 45%, transparent 45%),
+                radial-gradient(circle at 18% 56%, rgba(255, 255, 255, 0.36) 0 0.35rem, transparent 0.4rem),
+                radial-gradient(circle at 38% 42%, rgba(255, 255, 255, 0.3) 0 0.28rem, transparent 0.32rem),
+                radial-gradient(circle at 67% 62%, rgba(255, 255, 255, 0.26) 0 0.34rem, transparent 0.38rem),
+                linear-gradient(180deg, transparent 0%, var(--auth-layer-three) 88%);
+        }
+
+        .auth-input:-webkit-autofill {
+            -webkit-text-fill-color: #ffffff;
+            transition: background-color 9999s ease-in-out 0s;
+        }
+    </style>
+</head>
+<body class="auth-theme-nature min-h-screen overflow-hidden font-body text-white">
+<main class="auth-canvas relative grid min-h-screen place-items-center px-5 py-10">
+    <div class="auth-illustration" aria-hidden="true"></div>
+    <section class="relative z-10 w-full max-w-[390px] rounded-[2rem] border border-white/30 bg-white/15 px-8 py-9 shadow-glass backdrop-blur-md sm:px-10"
+             aria-labelledby="login-title">
+        <button id="closeLogin" class="absolute right-5 top-5 grid size-9 place-items-center rounded-full text-white/80 transition hover:bg-white/15 hover:text-white" type="button" aria-label="Close login">
+            <span class="text-2xl leading-none">&times;</span>
+        </button>
+
+        <div class="mb-8 text-center">
+            <p class="mb-2 text-xs font-bold uppercase tracking-[0.38em] text-white/65">NAVCOM</p>
+            <h1 id="login-title" class="font-display text-4xl font-black tracking-tight">Login</h1>
+        </div>
+
+        <form id="loginForm" class="space-y-6" method="post" th:action="@{/login}" th:object="${loginRequest}" novalidate>
+            <div id="loginError" class="hidden rounded-2xl border border-red-200/40 bg-red-500/20 px-4 py-3 text-sm font-semibold text-white"></div>
+            <div th:if="${#fields.hasGlobalErrors()}" class="rounded-2xl border border-red-200/40 bg-red-500/20 px-4 py-3 text-sm font-semibold text-white">
+                <div th:each="error : ${#fields.globalErrors()}" th:text="${error}">Login failed.</div>
+            </div>
+
+            <label class="group flex items-center gap-3 border-b border-white/70 pb-3 transition focus-within:border-white">
+                <svg class="size-5 shrink-0 text-white/80" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M4.75 6.75h14.5v10.5H4.75z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+                    <path d="m5.25 7.25 6.75 5 6.75-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span class="sr-only">Email</span>
+                <input id="email" class="auth-input w-full bg-transparent py-2 text-sm font-semibold text-white placeholder:text-white/80 outline-none"
+                       type="email" placeholder="Email" th:field="*{email}" autocomplete="email" required>
+            </label>
+            <p class="-mt-4 text-xs font-semibold text-red-100" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></p>
+
+            <label class="group flex items-center gap-3 border-b border-white/70 pb-3 transition focus-within:border-white">
+                <svg class="size-5 shrink-0 text-white/80" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M7.75 10.25V8a4.25 4.25 0 0 1 8.5 0v2.25" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+                    <path d="M6.25 10.25h11.5v8H6.25z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+                    <path d="M12 13.35v1.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+                </svg>
+                <span class="sr-only">Password</span>
+                <input id="password" class="auth-input w-full bg-transparent py-2 text-sm font-semibold text-white placeholder:text-white/80 outline-none"
+                       type="password" placeholder="Password" th:field="*{password}" autocomplete="current-password" required>
+            </label>
+            <p class="-mt-4 text-xs font-semibold text-red-100" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></p>
+
+            <div class="flex items-center justify-between gap-4 text-sm font-semibold text-white/90">
+                <label class="inline-flex items-center gap-2">
+                    <input id="rememberMe" class="size-4 rounded border-white/70 bg-transparent accent-slate-950" type="checkbox" checked>
+                    <span>Remember me</span>
+                </label>
+                <button id="forgotPassword" class="transition hover:text-white hover:underline" type="button">Forgot Password?</button>
+            </div>
+
+            <button id="loginButton" class="w-full rounded-full bg-slate-950 px-5 py-3.5 text-sm font-extrabold uppercase tracking-[0.18em] text-white shadow-2xl shadow-slate-950/30 transition hover:-translate-y-0.5 hover:bg-slate-900 focus:outline-none focus:ring-4 focus:ring-white/35" type="submit">
+                Login
+            </button>
+        </form>
+
+        <p class="mt-8 text-center text-sm font-semibold text-white/90">
+            Don't have an account?
+            <a class="font-extrabold text-white underline-offset-4 hover:underline" href="/register/user">Register</a>
+        </p>
+    </section>
+</main>
+
+<script>
+    (function () {
+        const TOKEN_KEY = "navcomAuthToken";
+        const USER_KEY = "navcomAuthUser";
+        const LEGACY_TOKEN_KEYS = ["authToken", "token"];
+        const form = document.getElementById("loginForm");
+        const errorBox = document.getElementById("loginError");
+        const button = document.getElementById("loginButton");
+
+        function showError(message) {
+            errorBox.textContent = message;
+            errorBox.classList.remove("hidden");
+        }
+
+        function clearTokens() {
+            [TOKEN_KEY, USER_KEY].concat(LEGACY_TOKEN_KEYS).forEach(function (key) {
+                localStorage.removeItem(key);
+                sessionStorage.removeItem(key);
+            });
+        }
+
+        document.getElementById("closeLogin").addEventListener("click", function () {
+            window.location.assign("/portal");
+        });
+
+        document.getElementById("forgotPassword").addEventListener("click", function () {
+            window.location.assign("/forgot-password");
+        });
+
+        form.addEventListener("submit", async function (event) {
+            event.preventDefault();
+            errorBox.classList.add("hidden");
+            button.disabled = true;
+            button.textContent = "Signing in...";
+
+            const payload = {
+                email: form.querySelector("#email").value.trim(),
+                password: form.querySelector("#password").value
+            };
+            const remember = form.querySelector("#rememberMe").checked;
+            const storage = remember ? localStorage : sessionStorage;
+
+            try {
+                const response = await fetch("/api/auth/login", {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: {"Content-Type": "application/json", "Accept": "application/json"},
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    clearTokens();
+                    if (response.headers.get("content-type")?.includes("application/json")) {
+                        const failure = await response.json();
+                        showError(failure.error || "Invalid email or password.");
+                    } else {
+                        form.submit();
+                    }
+                    return;
+                }
+
+                const result = await response.json();
+                clearTokens();
+                storage.setItem(TOKEN_KEY, result.token);
+                storage.setItem(USER_KEY, JSON.stringify(result.user || {}));
+
+                const role = String(result.user?.userType || "").toLowerCase();
+                window.location.assign(role === "admin" || role === "enduser" ? result.redirectUrl : "/login");
+            } catch (error) {
+                clearTokens();
+                showError("Unable to reach the login service. Try again.");
+            } finally {
+                button.disabled = false;
+                button.textContent = "Login";
+            }
+        });
+    })();
+</script>
+</body>
+</html>

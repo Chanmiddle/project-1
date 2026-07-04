@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Checkout - NAVCOM</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link th:href="@{/css/navcom.css}" rel="stylesheet">
+    <style>
+        body { font-family: 'Poppins', sans-serif; }
+        .map-panel { min-height: 320px; width: 100%; overflow: hidden; border-radius: 1rem; }
+    </style>
+</head>
+<body class="bg-gray-50 flex flex-col min-h-screen">
+    <div th:replace="~{fragments/common :: navbar}"></div>
+    <div th:replace="~{fragments/common :: hero}"></div>
+
+    <main class="flex-grow container mx-auto px-6 py-8">
+        <div th:if="${bookingSuccessMessage}" class="mb-4 px-4 py-3 bg-green-50 text-green-700 border border-green-200 rounded-lg text-sm font-semibold" th:text="${bookingSuccessMessage}"></div>
+        <div th:if="${errorMessage}" class="mb-4 px-4 py-3 bg-red-50 text-red-700 border border-red-200 rounded-lg text-sm font-semibold" th:text="${errorMessage}"></div>
+
+        <div class="flex flex-col md:flex-row justify-between gap-3 mb-6">
+            <div>
+                <p class="text-indigo-600 text-xs font-bold uppercase tracking-widest mb-1">Checkout</p>
+                <h1 class="text-3xl font-extrabold text-gray-900 mb-1">Complete Booking Request</h1>
+                <p class="text-gray-500">Confirm the room, stay dates, guest count, and optional driver pickup.</p>
+            </div>
+            <a class="px-5 py-2.5 border border-gray-300 text-gray-600 font-bold rounded-lg hover:bg-gray-50 transition self-start text-sm flex items-center gap-2" th:href="@{/accommodations/{id}/rooms(id=${accommodation.accommodationId})}"><i class="fa-solid fa-arrow-left"></i> Back To Rooms</a>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2">
+                <div class="bg-white rounded-2xl shadow-lg border border-gray-100 p-6">
+                    <div class="bg-gray-50 rounded-xl p-4 mb-6">
+                        <div class="flex justify-between gap-3">
+                            <div>
+                                <h2 class="text-lg font-bold text-gray-900" th:text="${accommodation.accommodationName}">Accommodation</h2>
+                                <p class="text-gray-500 text-sm" th:text="${accommodation.streetAddress}">Address</p>
+                            </div>
+                            <span class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs font-bold rounded-full self-start" th:text="${accommodation.accommodationType}">HOTEL</span>
+                        </div>
+                        <hr class="my-4 border-gray-200">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div><p class="text-gray-400 text-xs">Room</p><p class="font-semibold text-gray-800" th:text="${room.roomName != null ? room.roomName : room.roomType}">Room</p></div>
+                            <div><p class="text-gray-400 text-xs">Room Price</p><p class="font-semibold text-gray-800"><span th:text="${#numbers.formatDecimal(room.priceTzs, 0, 'COMMA', 2, 'POINT')}">0.00</span> TZS</p></div>
+                            <div><p class="text-gray-400 text-xs">Adults</p><p class="font-semibold text-gray-800" th:text="${room.capacityAdults}">1</p></div>
+                            <div><p class="text-gray-400 text-xs">Children</p><p class="font-semibold text-gray-800" th:text="${room.capacityChildren}">0</p></div>
+                        </div>
+                    </div>
+
+                    <form id="bookingForm" method="post" th:action="@{/checkout}" th:object="${bookingRequest}">
+                        <input type="hidden" th:field="*{roomId}">
+                        <input type="hidden" th:field="*{pickupLatitude}" id="pickupLatitude">
+                        <input type="hidden" th:field="*{pickupLongitude}" id="pickupLongitude">
+                        <input type="hidden" th:field="*{transportFareTzs}" id="transportFareTzs">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div><label class="block text-sm font-semibold text-gray-700 mb-1" for="checkInDate">Check-in date</label><input id="checkInDate" class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" type="date" th:field="*{checkInDate}" required></div>
+                            <div><label class="block text-sm font-semibold text-gray-700 mb-1" for="checkOutDate">Check-out date</label><input id="checkOutDate" class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" type="date" th:field="*{checkOutDate}" required></div>
+                            <div><label class="block text-sm font-semibold text-gray-700 mb-1" for="numberOfAdults">Adults</label><input id="numberOfAdults" class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" type="number" min="1" th:field="*{numberOfAdults}" required></div>
+                            <div><label class="block text-sm font-semibold text-gray-700 mb-1" for="numberOfChildren">Children</label><input id="numberOfChildren" class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" type="number" min="0" th:field="*{numberOfChildren}" required></div>
+                            <div><label class="block text-sm font-semibold text-gray-700 mb-1" for="numberOfRooms">Rooms</label><input id="numberOfRooms" class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" type="number" min="1" th:field="*{numberOfRooms}" required></div>
+                            <div><label class="block text-sm font-semibold text-gray-700 mb-1" for="pickupLocation">Pickup location</label><input id="pickupLocation" class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" type="text" th:field="*{pickupLocation}" placeholder="Current GPS location or typed pickup point"></div>
+                            <div class="md:col-span-2"><label class="block text-sm font-semibold text-gray-700 mb-1" for="specialRequests">Special requests</label><textarea id="specialRequests" class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" rows="3" th:field="*{specialRequests}"></textarea></div>
+                            <div class="md:col-span-2">
+                                <label class="flex items-center gap-3 cursor-pointer">
+                                    <input type="checkbox" class="w-5 h-5 text-indigo-600 focus:ring-indigo-500 rounded" id="transportRequired" th:field="*{transportRequired}">
+                                    <span class="font-semibold text-gray-700">Need a driver to get there?</span>
+                                </label>
+                            </div>
+                            <div class="md:col-span-2">
+                                <div id="checkoutMap" class="map-panel bg-white shadow-inner"></div>
+                                <p id="fareStatus" class="text-gray-500 text-xs mt-2">Enable driver transport to calculate fare from your GPS location.</p>
+                            </div>
+                        </div>
+                        <button class="mt-6 w-full py-3 bg-indigo-600 text-white font-bold rounded-lg hover:bg-indigo-700 transition shadow-md flex items-center justify-center gap-2" type="submit"><i class="fa-solid fa-check"></i> Submit Booking Request</button>
+                    </form>
+                </div>
+            </div>
+            <div class="lg:col-span-1 space-y-6">
+                <div class="bg-white rounded-2xl shadow-lg border border-gray-100 p-6 lg:sticky lg:top-4">
+                    <h2 class="text-lg font-bold text-gray-800 mb-4">Price Summary</h2>
+                    <div class="space-y-3">
+                        <div class="flex justify-between"><span class="text-gray-500">Room subtotal</span><strong class="text-gray-800"><span id="roomSubtotalText">0</span> TZS</strong></div>
+                        <div class="flex justify-between"><span class="text-gray-500">Transport fare</span><strong class="text-gray-800"><span id="transportFareText">0</span> TZS</strong></div>
+                        <hr class="border-gray-200">
+                        <div class="flex justify-between text-xl"><span class="font-semibold text-gray-800">Total</span><strong class="text-indigo-600"><span id="finalTotalText">0</span> TZS</strong></div>
+                    </div>
+                </div>
+                <div class="bg-white rounded-2xl shadow-lg border border-gray-100 p-6" th:if="${accommodation.cancellationPolicy != null}">
+                    <h3 class="text-sm font-bold text-yellow-800 uppercase tracking-wider mb-2">Cancellation Policy</h3>
+                    <p class="text-sm text-gray-600" th:text="${accommodation.cancellationPolicy}">Policy details</p>
+                </div>
+                <div class="bg-gray-50 rounded-2xl border border-gray-200 p-6 text-xs text-gray-500 space-y-1">
+                    <p><strong class="text-gray-700">Terms:</strong> By submitting this booking, you agree to the property's terms and conditions. Payment will be collected upon arrival.</p>
+                    <p th:if="${accommodation.contactPhone != null}">Contact: <span th:text="${accommodation.contactPhone}">phone</span></p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div th:replace="~{fragments/common :: footer}"></div>
+
+    <script th:inline="javascript">
+        const roomPriceTzs = Number([[${room.priceTzs}]]);
+        const accommodationLatitude = Number([[${accommodation.latitude}]]);
+        const accommodationLongitude = Number([[${accommodation.longitude}]]);
+        const transportFareBaseTzs = Number([[${transportFareBaseTzs}]]);
+        const transportFarePerKmTzs = Number([[${transportFarePerKmTzs}]]);
+    </script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        let checkoutMap, routeLine, accommodationMarker, userPosition = null;
+        const ci = document.getElementById("checkInDate"), co = document.getElementById("checkOutDate"), nr = document.getElementById("numberOfRooms"), tr = document.getElementById("transportRequired"), pl = document.getElementById("pickupLatitude"), plng = document.getElementById("pickupLongitude"), tf = document.getElementById("transportFareTzs"), pla = document.getElementById("pickupLocation"), rst = document.getElementById("roomSubtotalText"), tft = document.getElementById("transportFareText"), ftt = document.getElementById("finalTotalText"), fs = document.getElementById("fareStatus");
+
+        document.addEventListener("DOMContentLoaded", function () {
+            const ap = [accommodationLatitude, accommodationLongitude];
+            checkoutMap = L.map("checkoutMap", { center: ap, zoom: 14, zoomControl: true });
+            L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(checkoutMap);
+            accommodationMarker = L.marker(ap).addTo(checkoutMap).bindTooltip("Selected accommodation");
+            recalc();
+        });
+
+        function requestLocation() {
+            if (!tr.checked) { tf.value = "0"; fs.textContent = "Enable driver transport to calculate fare."; if (routeLine) { checkoutMap.removeLayer(routeLine); routeLine = null; } recalc(); return; }
+            if (!navigator.geolocation) { tr.checked = false; fs.textContent = "GPS not supported."; recalc(); return; }
+            fs.textContent = "Requesting GPS location...";
+            navigator.geolocation.getCurrentPosition(
+                function (p) { userPosition = { lat: p.coords.latitude, lng: p.coords.longitude }; pl.value = userPosition.lat.toFixed(8); plng.value = userPosition.lng.toFixed(8); pla.value = "Browser GPS location"; calcFare(userPosition); },
+                function (e) { tr.checked = false; tf.value = "0"; fs.textContent = e.message || "GPS unavailable."; recalc(); },
+                { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
+            );
+        }
+
+        function calcFare(origin) {
+            const dest = accommodationLatitude + "," + accommodationLongitude;
+            const orig = origin.lat + "," + origin.lng;
+            fetch("https://router.project-osrm.org/route/v1/driving/" + orig + ";" + dest + "?overview=full&geometries=geojson")
+                .then(function (r) { if (!r.ok) throw new Error("Routing failed"); return r.json(); })
+                .then(function (d) {
+                    if (d.code !== "Ok" || !d.routes || !d.routes.length) throw new Error("No route");
+                    const route = d.routes[0], km = route.distance / 1000, sec = route.duration;
+                    const fare = Math.ceil(transportFareBaseTzs + (km * transportFarePerKmTzs));
+                    tf.value = String(fare);
+                    fs.textContent = "Driving distance: " + km.toFixed(2) + " km. Time: " + (sec > 3600 ? Math.floor(sec / 3600) + "h " + Math.round((sec % 3600) / 60) + "min" : Math.round(sec / 60) + " min") + ".";
+                    if (routeLine) checkoutMap.removeLayer(routeLine);
+                    routeLine = L.polyline(route.geometry.coordinates.map(function (c) { return [c[1], c[0]]; }), { color: "#4f46e5", weight: 4 }).addTo(checkoutMap);
+                    checkoutMap.fitBounds(routeLine.getBounds().pad(0.1));
+                    recalc();
+                })
+                .catch(function (e) { tr.checked = false; tf.value = "0"; fs.textContent = "Route error: " + e.message; recalc(); });
+        }
+
+        function recalc() {
+            const rooms = Math.max(1, Number(nr.value || 1)), nights = Math.max(1, (function () { const a = new Date(ci.value), b = new Date(co.value); return Number.isNaN(a.getTime()) || Number.isNaN(b.getTime()) ? 1 : Math.round((b - a) / 86400000); })());
+            const sub = roomPriceTzs * rooms * nights, fare = tr.checked ? Number(tf.value || 0) : 0;
+            rst.textContent = new Intl.NumberFormat("en-TZ", { maximumFractionDigits: 0 }).format(Math.round(sub));
+            tft.textContent = new Intl.NumberFormat("en-TZ", { maximumFractionDigits: 0 }).format(Math.round(fare));
+            ftt.textContent = new Intl.NumberFormat("en-TZ", { maximumFractionDigits: 0 }).format(Math.round(sub + fare));
+        }
+
+        ci.addEventListener("change", recalc); co.addEventListener("change", recalc); nr.addEventListener("input", recalc); tr.addEventListener("change", requestLocation);
+    </script>
+    <script>if (window.lucide) lucide.createIcons();</script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>NAVCOM - Accommodation Finder</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link th:href="@{/css/navcom.css}" rel="stylesheet">
+    <style>
+        body { font-family: 'Poppins', sans-serif; }
+        .card-hover { transition: transform 0.2s, box-shadow 0.2s; }
+        .card-hover:hover { transform: translateY(-4px); box-shadow: 0 12px 24px rgba(0,0,0,0.12); }
+    </style>
+</head>
+<body class="bg-gray-50 flex flex-col min-h-screen">
+    <div th:replace="~{fragments/common :: navbar}"></div>
+    <div th:replace="~{fragments/common :: hero}"></div>
+
+    <main class="flex-grow container mx-auto px-6 py-8">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-5xl mx-auto">
+            <a href="/portal" class="card-hover bg-white rounded-2xl shadow-lg border border-gray-100 p-8 text-center">
+                <div class="w-16 h-16 bg-indigo-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                    <i class="fa-solid fa-hotel text-3xl text-indigo-600"></i>
+                </div>
+                <h3 class="text-xl font-bold text-gray-900 mb-2">Find Accommodations</h3>
+                <p class="text-gray-500 text-sm">Browse nearby hotels and guest houses with interactive map.</p>
+            </a>
+            <a href="/drivers/tracking" class="card-hover bg-white rounded-2xl shadow-lg border border-gray-100 p-8 text-center">
+                <div class="w-16 h-16 bg-emerald-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                    <i class="fa-solid fa-truck text-3xl text-emerald-600"></i>
+                </div>
+                <h3 class="text-xl font-bold text-gray-900 mb-2">Driver Tracking</h3>
+                <p class="text-gray-500 text-sm">Track available drivers and view real-time locations.</p>
+            </a>
+            <a href="/zanzibar-realtime" class="card-hover bg-white rounded-2xl shadow-lg border border-gray-100 p-8 text-center">
+                <div class="w-16 h-16 bg-amber-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                    <i class="fa-solid fa-earth-africa text-3xl text-amber-600"></i>
+                </div>
+                <h3 class="text-xl font-bold text-gray-900 mb-2">Zanzibar Live</h3>
+                <p class="text-gray-500 text-sm">Real-time tracking and live map view of Zanzibar.</p>
+            </a>
+            <a href="/register/user" class="card-hover bg-white rounded-2xl shadow-lg border border-gray-100 p-8 text-center">
+                <div class="w-16 h-16 bg-purple-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                    <i class="fa-solid fa-user-plus text-3xl text-purple-600"></i>
+                </div>
+                <h3 class="text-xl font-bold text-gray-900 mb-2">Create Account</h3>
+                <p class="text-gray-500 text-sm">Register to book rooms and manage your reservations.</p>
+            </a>
+            <a href="/login" class="card-hover bg-white rounded-2xl shadow-lg border border-gray-100 p-8 text-center">
+                <div class="w-16 h-16 bg-blue-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                    <i class="fa-solid fa-sign-in-alt text-3xl text-blue-600"></i>
+                </div>
+                <h3 class="text-xl font-bold text-gray-900 mb-2">Sign In</h3>
+                <p class="text-gray-500 text-sm">Access your dashboard and manage bookings.</p>
+            </a>
+            <a href="/portal" class="card-hover bg-white rounded-2xl shadow-lg border border-gray-100 p-8 text-center">
+                <div class="w-16 h-16 bg-rose-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                    <i class="fa-solid fa-bed text-3xl text-rose-600"></i>
+                </div>
+                <h3 class="text-xl font-bold text-gray-900 mb-2">Book a Room</h3>
+                <p class="text-gray-500 text-sm">Search and book rooms at nearby accommodations.</p>
+            </a>
+        </div>
+    </main>
+
+    <div th:replace="~{fragments/common :: footer}"></div>
+    <script>if (window.lucide) lucide.createIcons();</script>
+</body>
+</html>

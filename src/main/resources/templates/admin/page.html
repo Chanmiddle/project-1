@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${pageTitle} + ' - NAVCOM'">NAVCOM</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link th:href="@{/css/dashboard.css}" rel="stylesheet">
+    <script th:src="@{/js/dashboard-shell.js}" defer></script>
+    <script th:src="@{/js/dashboard-workspace.js}" defer></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background: linear-gradient(to right, #e0f2fe, #fef3c7, #fce7f3); }
+        .dashboard-sidebar { background: linear-gradient(to bottom, #0f172a, #1e3a8a, #0284c7); color: white; }
+        .dash-link { transition: all 0.25s ease-in-out; }
+        .dash-link:hover { background-color: rgba(255,255,255,0.15); transform: translateX(4px); }
+        .dash-link.active { background: linear-gradient(to right, #06b6d4, #3b82f6); box-shadow: 0 0 12px rgba(6, 182, 212, 0.6); font-weight: 600; }
+        .dash-header-clr { background: #0f172a; color: white; }
+        .dash-header-clr i { color: #38bdf8; }
+        .brand-gradient { background: linear-gradient(to right, #06b6d4, #3b82f6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-weight: 800; letter-spacing: 1px; }
+    </style>
+</head>
+<body class="auth-pending" th:attr="data-role=${currentRole ?: 'enduser'},data-page=${pageType}">
+<div class="flex min-h-screen">
+    <aside id="sidebar" class="dashboard-sidebar w-64 flex-shrink-0 fixed inset-y-0 left-0 z-30 flex flex-col transform -translate-x-full md:translate-x-0 shadow-xl transition-transform duration-300">
+        <div class="flex items-center justify-center p-6 border-b border-white/20">
+            <i data-lucide="hotel" class="w-8 h-8 mr-3 text-yellow-300"></i>
+            <h1 class="text-xl font-bold tracking-wide">NAVCOM</h1>
+        </div>
+        <nav class="flex-1 min-h-0 overflow-y-auto px-4 py-6 space-y-1">
+            <a href="/admin/dashboard" class="dash-link flex items-center p-3 rounded-lg"><i data-lucide="layout-dashboard" class="w-5 h-5 mr-3"></i> Dashboard</a>
+            <a href="/rooms" class="dash-link flex items-center p-3 rounded-lg" th:classappend="${pageType == 'rooms'} ? ' active'"><i data-lucide="bed-double" class="w-5 h-5 mr-3"></i> Rooms</a>
+            <a href="/users" class="dash-link flex items-center p-3 rounded-lg" th:classappend="${pageType == 'users'} ? ' active'"><i data-lucide="users" class="w-5 h-5 mr-3"></i> Users</a>
+            <a href="/snapshots" class="dash-link flex items-center p-3 rounded-lg" th:classappend="${pageType == 'snapshots'} ? ' active'"><i data-lucide="camera" class="w-5 h-5 mr-3"></i> Snapshots</a>
+            <a href="/settings" class="dash-link flex items-center p-3 rounded-lg" th:classappend="${pageType == 'settings'} ? ' active'"><i data-lucide="settings" class="w-5 h-5 mr-3"></i> Settings</a>
+            <a href="/reports" class="dash-link flex items-center p-3 rounded-lg" th:classappend="${pageType == 'reports'} ? ' active'"><i data-lucide="bar-chart-3" class="w-5 h-5 mr-3"></i> Reports</a>
+            <a href="/support" class="dash-link flex items-center p-3 rounded-lg" th:classappend="${pageType == 'support'} ? ' active'"><i data-lucide="life-buoy" class="w-5 h-5 mr-3"></i> Support</a>
+            <a href="/help" class="dash-link flex items-center p-3 rounded-lg" th:classappend="${pageType == 'help'} ? ' active'"><i data-lucide="circle-help" class="w-5 h-5 mr-3"></i> Help</a>
+            <a href="/portal" class="dash-link flex items-center p-3 rounded-lg"><i data-lucide="external-link" class="w-5 h-5 mr-3"></i> Portal</a>
+        </nav>
+        <div class="shrink-0 px-4 py-6 border-t border-white/20">
+            <form action="/logout" method="post">
+                <button type="submit" class="w-full dash-link flex items-center p-3 rounded-lg text-red-200 hover:bg-red-500 hover:text-white transition"><i data-lucide="log-out" class="w-5 h-5 mr-3"></i> Logout</button>
+            </form>
+        </div>
+    </aside>
+
+    <div id="sidebar-backdrop" class="fixed inset-0 bg-black/50 z-20 hidden md:hidden"></div>
+
+    <div class="flex-1 flex flex-col md:ml-64">
+        <header class="dash-header-clr shadow p-4 flex items-center justify-between sticky top-0 z-20">
+            <div class="flex items-center space-x-4">
+                <button id="menu-button" class="mr-2 md:hidden"><i data-lucide="menu" class="w-6 h-6"></i></button>
+                <span class="brand-gradient text-lg" th:text="${pageTitle}">Workspace</span>
+            </div>
+            <div class="flex items-center space-x-4">
+                <div class="relative group">
+                    <div class="flex items-center gap-2 cursor-pointer">
+                        <span class="text-sm font-semibold hidden md:block" id="dashboard-profile-name" th:text="${currentUser != null ? currentUser.firstName() + ' ' + currentUser.lastName() : 'Signed In'}">Signed In</span>
+                        <span class="w-10 h-10 rounded-full bg-indigo-600 flex items-center justify-center text-white font-bold text-sm shadow-md" th:text="${currentUser != null ? #strings.substring(currentUser.firstName(), 0, 1) + #strings.substring(currentUser.lastName(), 0, 1) : 'U'}">U</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="flex-1 p-6 md:p-8 overflow-y-auto">
+            <div class="flex justify-between items-start gap-4 mb-6">
+                <div>
+                    <h2 class="text-2xl font-extrabold text-gray-900" th:text="${pageTitle}">Workspace</h2>
+                    <p class="text-gray-500 mt-1" th:text="${pageDescription}">Workspace description.</p>
+                </div>
+                <div class="flex gap-2">
+                    <a class="px-4 py-2 border border-gray-300 bg-white text-gray-700 font-bold rounded-lg hover:bg-gray-50 transition text-sm flex items-center gap-2" href="/admin/dashboard"><i class="fa-solid fa-arrow-left"></i> Back to Dashboard</a>
+                </div>
+            </div>
+
+            <section th:switch="${pageType}">
+                <div th:case="'users'" class="bg-white rounded-2xl shadow-lg border border-gray-100 p-6">
+                    <h3 class="text-lg font-bold text-gray-800 mb-2">User Directory</h3>
+                    <p class="text-gray-500">User management remains admin-only. Connect this panel to your member directory APIs when edits are required.</p>
+                </div>
+
+                <div th:case="'rooms'" class="space-y-4">
+                    <section class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
+                        <div class="p-6 border-b border-gray-100">
+                            <h3 class="text-lg font-bold text-gray-800">Rooms Selection</h3>
+                            <p class="text-gray-500 text-sm mt-1">Assets are grouped by physical room and fetched from `/api/rooms`.</p>
+                        </div>
+                        <div id="rooms-grid" class="p-6 grid grid-cols-1 md:grid-cols-2 gap-4" aria-live="polite">
+                            <div class="text-center py-12 text-gray-400 font-semibold">Loading rooms...</div>
+                        </div>
+                    </section>
+                </div>
+
+                <div th:case="'snapshots'" class="space-y-4">
+                    <section class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
+                        <div class="p-6 border-b border-gray-100 flex justify-between items-center">
+                            <div>
+                                <h3 class="text-lg font-bold text-gray-800">Live Snapshot Captures</h3>
+                                <p class="text-gray-500 text-sm mt-1">Actual captures are fetched from `/api/snapshots`.</p>
+                            </div>
+                            <button id="refresh-snapshots" class="px-4 py-2 border border-gray-300 bg-white text-gray-700 font-bold rounded-lg hover:bg-gray-50 transition text-sm flex items-center gap-2" type="button"><i class="fa-solid fa-rotate"></i> Refresh</button>
+                        </div>
+                        <div id="snapshots-grid" class="p-6 grid grid-cols-1 md:grid-cols-3 gap-4" aria-live="polite">
+                            <div class="text-center py-12 text-gray-400 font-semibold">Loading current captures...</div>
+                        </div>
+                    </section>
+                </div>
+
+                <div th:case="'settings'" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <form class="md:col-span-2 space-y-4">
+                        <section class="bg-white rounded-2xl shadow-lg border border-gray-100 p-6">
+                            <h3 class="text-lg font-bold text-gray-800 mb-4">Admin Portal Settings</h3>
+                            <div class="space-y-4">
+                                <label class="block text-sm font-semibold text-gray-700">Access Policy
+                                    <select class="mt-1 w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"><option>Admin approval required</option><option>Invite only</option><option>Open registration</option></select>
+                                </label>
+                                <label class="block text-sm font-semibold text-gray-700">Support Assignment Mode
+                                    <select class="mt-1 w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"><option>Round robin</option><option>Manual triage</option><option>Priority first</option></select>
+                                </label>
+                                <label class="block text-sm font-semibold text-gray-700">Snapshot Storage Bucket
+                                    <input class="mt-1 w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" placeholder="s3://bucket/snapshots or /media/snapshots">
+                                </label>
+                            </div>
+                        </section>
+                        <section class="bg-white rounded-2xl shadow-lg border border-gray-100 p-6">
+                            <h3 class="text-lg font-bold text-gray-800 mb-4">Infrastructure Toggles</h3>
+                            <div class="space-y-4">
+                                <label class="block text-sm font-semibold text-gray-700">Live Capture Sync
+                                    <select class="mt-1 w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"><option>Enabled</option><option>Maintenance mode</option><option>Disabled</option></select>
+                                </label>
+                                <label class="block text-sm font-semibold text-gray-700">Global Notifications
+                                    <select class="mt-1 w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"><option>Enabled</option><option>Critical only</option><option>Disabled</option></select>
+                                </label>
+                                <button class="px-5 py-2.5 bg-indigo-600 text-white font-bold rounded-lg hover:bg-indigo-700 transition shadow-md text-sm flex items-center gap-2" type="button"><i class="fa-solid fa-floppy-disk"></i> Save Admin Settings</button>
+                            </div>
+                        </section>
+                    </form>
+                    <form class="space-y-4">
+                        <section class="bg-white rounded-2xl shadow-lg border border-gray-100 p-6">
+                            <h3 class="text-lg font-bold text-gray-800 mb-4">User Portal Settings</h3>
+                            <div class="space-y-4">
+                                <label class="block text-sm font-semibold text-gray-700">Display Name
+                                    <input class="mt-1 w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" th:value="${currentUser != null ? currentUser.firstName() + ' ' + currentUser.lastName() : ''}">
+                                </label>
+                                <label class="block text-sm font-semibold text-gray-700">Notification Preference
+                                    <select class="mt-1 w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"><option>Email alerts</option><option>Dashboard only</option><option>Muted</option></select>
+                                </label>
+                                <label class="block text-sm font-semibold text-gray-700">Theme
+                                    <select class="mt-1 w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"><option>Light workspace</option><option>High contrast</option><option>Compact</option></select>
+                                </label>
+                                <button class="px-5 py-2.5 bg-indigo-600 text-white font-bold rounded-lg hover:bg-indigo-700 transition shadow-md text-sm flex items-center gap-2" type="button"><i class="fa-solid fa-floppy-disk"></i> Save My Settings</button>
+                            </div>
+                        </section>
+                    </form>
+                </div>
+
+                <div th:case="'reports'" class="space-y-4">
+                    <section class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
+                        <div class="p-6 border-b border-gray-100">
+                            <h3 class="text-lg font-bold text-gray-800">Requests Trending</h3>
+                            <p class="text-gray-500 text-sm mt-1">Booking/request patterns over time from `/api/reports`.</p>
+                        </div>
+                        <div class="p-6">
+                            <div id="requests-trending-chart" class="flex items-end gap-3 p-4 bg-gray-50 rounded-xl min-h-[260px]" aria-label="Requests trending chart">
+                                <div class="flex-1 text-center"><span class="block bg-indigo-500 rounded-t-lg min-h-[40px]"></span><strong class="text-xs text-gray-500 mt-1 block">Mon</strong></div>
+                                <div class="flex-1 text-center"><span class="block bg-indigo-500 rounded-t-lg min-h-[80px]"></span><strong class="text-xs text-gray-500 mt-1 block">Tue</strong></div>
+                                <div class="flex-1 text-center"><span class="block bg-indigo-500 rounded-t-lg min-h-[60px]"></span><strong class="text-xs text-gray-500 mt-1 block">Wed</strong></div>
+                                <div class="flex-1 text-center"><span class="block bg-indigo-500 rounded-t-lg min-h-[120px]"></span><strong class="text-xs text-gray-500 mt-1 block">Thu</strong></div>
+                                <div class="flex-1 text-center"><span class="block bg-indigo-500 rounded-t-lg min-h-[90px]"></span><strong class="text-xs text-gray-500 mt-1 block">Fri</strong></div>
+                            </div>
+                        </div>
+                    </section>
+                    <section class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
+                        <div class="p-6 border-b border-gray-100">
+                            <h3 class="text-lg font-bold text-gray-800">Feedback</h3>
+                            <p class="text-gray-500 text-sm mt-1">User reviews, system evaluations, and text-based feedback submissions.</p>
+                        </div>
+                        <div id="feedback-list" class="p-6 space-y-3" aria-live="polite">
+                            <div class="text-center py-12 text-gray-400 font-semibold">Loading feedback...</div>
+                        </div>
+                    </section>
+                </div>
+
+                <div th:case="'support'" class="space-y-4">
+                    <section class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
+                        <div class="p-6 border-b border-gray-100">
+                            <h3 class="text-lg font-bold text-gray-800">Customer Service & Support</h3>
+                            <p class="text-gray-500 text-sm mt-1">Incoming help requests from `/api/support/tickets`.</p>
+                        </div>
+                        <div id="support-ticket-list" class="p-6 space-y-3" aria-live="polite">
+                            <div class="text-center py-12 text-gray-400 font-semibold">Loading support tickets...</div>
+                        </div>
+                    </section>
+                </div>
+
+                <div th:case="'help'" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <section class="bg-white rounded-2xl shadow-lg border border-gray-100 p-6 space-y-4">
+                        <h3 class="text-lg font-bold text-gray-800">Knowledge Base</h3>
+                        <div class="space-y-3">
+                            <div class="border border-gray-100 rounded-xl p-4"><dt class="text-xs text-gray-400 font-bold uppercase tracking-wider">Rooms</dt><dd class="font-semibold text-gray-800 mt-1">Room-grouped asset control</dd><p class="text-gray-500 text-sm mt-2">Use Rooms to inspect assets by physical spaces such as Living Room, Conference Room, or Office 1.</p></div>
+                            <div class="border border-gray-100 rounded-xl p-4"><dt class="text-xs text-gray-400 font-bold uppercase tracking-wider">Snapshots</dt><dd class="font-semibold text-gray-800 mt-1">Live media captures</dd><p class="text-gray-500 text-sm mt-2">Snapshots render the media URL returned by the backend, not static demo content.</p></div>
+                            <div class="border border-gray-100 rounded-xl p-4"><dt class="text-xs text-gray-400 font-bold uppercase tracking-wider">Access</dt><dd class="font-semibold text-gray-800 mt-1">Role boundaries</dd><p class="text-gray-500 text-sm mt-2">Admin settings and support operations are not rendered for normal user sessions.</p></div>
+                        </div>
+                    </section>
+                    <form class="bg-white rounded-2xl shadow-lg border border-gray-100 p-6 space-y-4">
+                        <h3 class="text-lg font-bold text-gray-800">Operational Contact</h3>
+                        <label class="block text-sm font-semibold text-gray-700">Subject
+                            <input class="mt-1 w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" placeholder="Support request">
+                        </label>
+                        <label class="block text-sm font-semibold text-gray-700">Message
+                            <textarea class="mt-1 w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 min-h-[120px]" placeholder="Describe the issue"></textarea>
+                        </label>
+                        <button class="px-5 py-2.5 bg-indigo-600 text-white font-bold rounded-lg hover:bg-indigo-700 transition shadow-md text-sm flex items-center gap-2" type="button"><i class="fa-solid fa-paper-plane"></i> Send Message</button>
+                    </form>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+
+<script>
+    lucide.createIcons();
+
+    const menuButton = document.getElementById('menu-button');
+    const sidebar = document.getElementById('sidebar');
+    const backdrop = document.getElementById('sidebar-backdrop');
+
+    const openSidebar = () => { sidebar.classList.remove('-translate-x-full'); if(backdrop) backdrop.classList.remove('hidden'); };
+    const closeSidebar = () => { sidebar.classList.add('-translate-x-full'); if(backdrop) backdrop.classList.add('hidden'); };
+
+    if(menuButton) menuButton.addEventListener('click', openSidebar);
+    if(backdrop) backdrop.addEventListener('click', closeSidebar);
+</script>
+</body>
+</html>

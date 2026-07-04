@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Zanzibar Real-Time - NAVCOM</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link th:href="@{/css/navcom.css}" rel="stylesheet">
+    <style>
+        body { font-family: 'Poppins', sans-serif; }
+        #map { min-height: 520px; width: 100%; border-radius: 1rem; }
+        .tracking-dot { position: relative; }
+        .tracking-dot::after { content: ''; position: absolute; width: 100%; height: 100%; border-radius: 50%; animation: pulse-dot 2s infinite; }
+        @keyframes pulse-dot { 0% { transform: scale(1); opacity: 0.7; } 50% { transform: scale(2.5); opacity: 0; } 100% { transform: scale(1); opacity: 0; } }
+    </style>
+</head>
+<body class="bg-gray-50 flex flex-col min-h-screen">
+    <div th:replace="~{fragments/common :: navbar}"></div>
+
+    <main class="flex-grow container mx-auto px-6 py-8">
+        <div class="flex flex-col md:flex-row justify-between items-start gap-4 mb-6">
+            <div>
+                <p class="text-indigo-600 text-xs font-bold uppercase tracking-widest mb-1">Zanzibar Real-Time</p>
+                <h1 class="text-3xl font-extrabold text-gray-900">Stone Town Live Map</h1>
+                <p class="text-gray-500 mt-1" id="trackingStatus">Initializing map...</p>
+            </div>
+            <div class="flex flex-wrap gap-2 items-center">
+                <span class="px-3 py-1.5 bg-blue-100 text-blue-700 text-xs font-bold rounded-full"><i class="fa-solid fa-hotel mr-1"></i> <span id="accCount">0</span> Hotels</span>
+                <span class="px-3 py-1.5 bg-purple-100 text-purple-700 text-xs font-bold rounded-full"><i class="fa-solid fa-truck mr-1"></i> <span id="drvCount">0</span> Drivers</span>
+                <span class="px-3 py-1.5 bg-green-100 text-green-700 text-xs font-bold rounded-full"><i class="fa-solid fa-circle text-[8px] mr-1 animate-pulse"></i> LIVE</span>
+            </div>
+        </div>
+
+        <div id="map" class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden mb-6" style="min-height:520px"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+            <div class="lg:col-span-2 bg-white rounded-2xl shadow-lg border border-gray-100 p-6">
+                <h3 class="text-lg font-bold text-gray-800 mb-4">Nearby Accommodations</h3>
+                <div id="propertiesList" class="space-y-3 max-h-96 overflow-y-auto pr-1">
+                    <div class="text-center text-gray-400 py-8"><i class="fa-solid fa-spinner animate-spin text-2xl mb-2"></i><p>Loading properties...</p></div>
+                </div>
+            </div>
+            <div class="bg-white rounded-2xl shadow-lg border border-gray-100 p-6">
+                <h3 class="text-lg font-bold text-gray-800 mb-4">Available Drivers</h3>
+                <div id="driversList" class="space-y-3 max-h-96 overflow-y-auto pr-1">
+                    <div class="text-center text-gray-400 py-8"><i class="fa-solid fa-spinner animate-spin text-2xl mb-2"></i><p>Loading drivers...</p></div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div th:replace="~{fragments/common :: footer}"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        var STONE_TOWN = [-6.1611, 39.1912];
+        var map, userMarker, accommodationMarkers = [], driverMarkers = [], watchId = null;
+        var refreshInterval = null, REFRESH_MS = 15000;
+
+        document.addEventListener("DOMContentLoaded", function () {
+            map = L.map("map", { center: STONE_TOWN, zoom: 14, zoomControl: true });
+            L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
+
+            L.circleMarker(STONE_TOWN, { radius: 6, fillColor: "#d97706", fillOpacity: 1, color: "#ffffff", weight: 2 })
+                .addTo(map)
+                .bindTooltip("Stone Town, Zanzibar")
+                .bindPopup("<strong>Stone Town</strong><br>Zanzibar<br>" + STONE_TOWN[0].toFixed(4) + ", " + STONE_TOWN[1].toFixed(4));
+
+            requestUserLocation();
+            loadAllData();
+            refreshInterval = setInterval(loadAllData, REFRESH_MS);
+            document.getElementById("trackingStatus").textContent = "Map loaded. Real-time updates every " + (REFRESH_MS / 1000) + "s.";
+        });
+
+        function requestUserLocation() {
+            if (!navigator.geolocation) return;
+            navigator.geolocation.getCurrentPosition(
+                function (p) {
+                    var pos = [p.coords.latitude, p.coords.longitude];
+                    updateUserMarker(pos);
+                    map.setView(pos, 14);
+                    document.getElementById("trackingStatus").textContent = "Tracking: " + pos[0].toFixed(4) + ", " + pos[1].toFixed(4);
+                    startWatching();
+                },
+                function () {},
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+            );
+        }
+
+        function startWatching() {
+            if (watchId !== null) return;
+            watchId = navigator.geolocation.watchPosition(
+                function (p) {
+                    var pos = [p.coords.latitude, p.coords.longitude];
+                    updateUserMarker(pos);
+                    document.getElementById("trackingStatus").textContent = "Tracking: " + pos[0].toFixed(4) + ", " + pos[1].toFixed(4) + " (live)";
+                },
+                function () {},
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
+            );
+        }
+
+        function updateUserMarker(pos) {
+            if (userMarker) map.removeLayer(userMarker);
+            userMarker = L.circleMarker(pos, { radius: 10, fillColor: "#4f46e5", fillOpacity: 1, color: "#ffffff", weight: 3, className: "tracking-dot" })
+                .addTo(map).bindTooltip("Your location").bindPopup("<strong>You are here</strong>");
+        }
+
+        function loadAllData() {
+            loadAccommodations();
+            loadDrivers();
+        }
+
+        function loadAccommodations() {
+            var lat = STONE_TOWN[0], lng = STONE_TOWN[1];
+            fetch("/api/accommodations/nearby?latitude=" + lat + "&longitude=" + lng + "&radiusKm=50&limit=50&sortBy=distance", {
+                method: "GET", headers: { "Accept": "application/json" }
+            })
+                .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+                .then(function (data) {
+                    renderAccommodationMarkers(data);
+                    renderAccommodationList(data);
+                    document.getElementById("accCount").textContent = data.length;
+                })
+                .catch(function () {});
+        }
+
+        function loadDrivers() {
+            fetch("/api/map/full", { method: "GET", headers: { "Accept": "application/json" } })
+                .then(function (r) { if (!r.ok) return null; return r.json(); })
+                .then(function (data) {
+                    if (data && data.drivers) {
+                        renderDriverMarkers(data.drivers);
+                        renderDriverList(data.drivers);
+                        document.getElementById("drvCount").textContent = data.drivers.length;
+                    }
+                })
+                .catch(function () {});
+        }
+
+        function renderAccommodationMarkers(props) {
+            accommodationMarkers.forEach(function (m) { map.removeLayer(m); });
+            accommodationMarkers = [];
+            var bounds = L.latLngBounds();
+            props.forEach(function (p) {
+                var lat = Number(p.latitude), lng = Number(p.longitude);
+                var color = p.accommodationType === "HOTEL" ? "#2563eb" : "#059669";
+                var marker = L.circleMarker([lat, lng], { radius: 8, fillColor: color, fillOpacity: 1, color: "#ffffff", weight: 2 })
+                    .addTo(map)
+                    .bindTooltip(p.accommodationName)
+                    .bindPopup("<div style='max-width:220px;font-family:Poppins,sans-serif'>" +
+                        (p.photoUrl ? "<img src='" + esc(p.photoUrl) + "' style='width:100%;height:90px;object-fit:cover;border-radius:8px;margin-bottom:6px' onerror='this.style.display=\"none\"'>" : "") +
+                        "<strong>" + esc(p.accommodationName) + "</strong><br><span style='color:#6b7280;font-size:13px'>" + esc(p.accommodationType.replace("_", " ")) + "</span><br><span style='color:#6b7280;font-size:13px'>" + Number(p.distanceKm).toFixed(2) + " km</span>" +
+                        "<br><a href='/accommodations/" + p.accommodationId + "/rooms' style='color:#4f46e5;font-weight:600;font-size:12px'>View Rooms</a></div>");
+                accommodationMarkers.push(marker);
+                bounds.extend([lat, lng]);
+            });
+        }
+
+        function renderDriverMarkers(drivers) {
+            driverMarkers.forEach(function (m) { map.removeLayer(m); });
+            driverMarkers = [];
+            drivers.forEach(function (d) {
+                var lat = Number(d.current_latitude), lng = Number(d.current_longitude);
+                if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+                var status = (d.availability_status || "").toLowerCase();
+                var color = status === "available" ? "#7c3aed" : status === "assigned" ? "#f59e0b" : "#6b7280";
+                var marker = L.circleMarker([lat, lng], { radius: 7, fillColor: color, fillOpacity: 1, color: "#ffffff", weight: 2 })
+                    .addTo(map)
+                    .bindTooltip((d.first_name || "Driver") + " " + (d.last_name || "") + " (" + (d.availability_status || "unknown") + ")")
+                    .bindPopup("<div style='font-family:Poppins,sans-serif'><strong>" + esc(d.first_name || "") + " " + esc(d.last_name || "") + "</strong><br><span style='color:#6b7280;font-size:13px'>" + esc(d.vehicle_type || "") + " - " + esc(d.vehicle_registration_number || "") + "</span></div>");
+                driverMarkers.push(marker);
+            });
+        }
+
+        function renderAccommodationList(props) {
+            if (props.length === 0) {
+                document.getElementById("propertiesList").innerHTML = '<div class="text-center text-gray-400 py-6"><i class="fa-solid fa-building text-3xl mb-2 text-gray-300"></i><p>No accommodations found.</p></div>';
+                return;
+            }
+            var html = "";
+            props.forEach(function (p) {
+                var type = (p.accommodationType || "").replace("_", " ");
+                html += '<div class="flex items-center gap-3 p-3 bg-gray-50 rounded-xl hover:bg-indigo-50 transition cursor-pointer" onclick="centerOnMap(' + p.latitude + "," + p.longitude + ')">' +
+                    '<div class="w-10 h-10 rounded-lg ' + (p.accommodationType === "HOTEL" ? "bg-blue-100 text-blue-600" : "bg-green-100 text-green-600") + ' flex items-center justify-center shrink-0"><i class="fa-solid ' + (p.accommodationType === "HOTEL" ? "fa-hotel" : "fa-home") + '"></i></div>' +
+                    '<div class="flex-1 min-w-0"><p class="font-semibold text-gray-900 text-sm truncate">' + esc(p.accommodationName) + '</p><p class="text-gray-400 text-xs">' + esc(type) + " &middot; " + Number(p.distanceKm).toFixed(1) + " km</p></div>" +
+                    '<a href="/accommodations/' + p.accommodationId + '/rooms" class="shrink-0 px-3 py-1.5 bg-indigo-600 text-white text-xs font-bold rounded-lg hover:bg-indigo-700 transition"><i class="fa-solid fa-eye mr-1"></i> View</a></div>';
+            });
+            document.getElementById("propertiesList").innerHTML = html;
+        }
+
+        function renderDriverList(drivers) {
+            if (drivers.length === 0) {
+                document.getElementById("driversList").innerHTML = '<div class="text-center text-gray-400 py-6"><i class="fa-solid fa-truck text-3xl mb-2 text-gray-300"></i><p>No drivers available.</p></div>';
+                return;
+            }
+            var html = "";
+            drivers.forEach(function (d) {
+                var status = (d.availability_status || "unknown");
+                var statusColor = status.toLowerCase() === "available" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600";
+                html += '<div class="flex items-center gap-3 p-3 bg-gray-50 rounded-xl">' +
+                    '<div class="w-10 h-10 rounded-lg bg-purple-100 text-purple-600 flex items-center justify-center shrink-0"><i class="fa-solid fa-user"></i></div>' +
+                    '<div class="flex-1 min-w-0"><p class="font-semibold text-gray-900 text-sm truncate">' + esc(d.first_name || "") + " " + esc(d.last_name || "") + '</p><p class="text-gray-400 text-xs">' + esc(d.vehicle_type || "") + " &middot; " + esc(d.vehicle_registration_number || "") + '</p></div>' +
+                    '<span class="px-2 py-0.5 text-xs font-bold rounded-full ' + statusColor + ' shrink-0">' + esc(status) + "</span></div>";
+            });
+            document.getElementById("driversList").innerHTML = html;
+        }
+
+        function centerOnMap(lat, lng) {
+            map.panTo([Number(lat), Number(lng)]);
+            map.setZoom(16);
+        }
+
+        function esc(v) { return String(v).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;"); }
+    </script>
+    <script>if (window.lucide) lucide.createIcons();</script>
+</body>
+</html>

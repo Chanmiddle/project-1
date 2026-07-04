@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Accommodations - NAVCOM</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link th:href="@{/css/navcom.css}" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+    <style>
+        body { font-family: 'Poppins', sans-serif; }
+        .map-panel { min-height: 480px; width: 100%; overflow: hidden; border-radius: 1rem; }
+        @media (max-width: 767.98px) { .map-panel { min-height: 320px; } }
+        .tracking-dot { position: relative; }
+        .tracking-dot::after { content: ''; position: absolute; width: 100%; height: 100%; border-radius: 50%; animation: pulse-dot 2s infinite; }
+        @keyframes pulse-dot { 0% { transform: scale(1); opacity: 0.7; } 50% { transform: scale(2.5); opacity: 0; } 100% { transform: scale(1); opacity: 0; } }
+    </style>
+</head>
+<body class="bg-gray-50 flex flex-col min-h-screen">
+    <div th:replace="~{fragments/common :: navbar}"></div>
+    <div th:replace="~{fragments/common :: hero}"></div>
+
+    <main class="flex-grow container mx-auto px-6 py-8">
+        <div class="flex flex-col md:flex-row justify-between items-start gap-4 mb-6">
+            <div>
+                <p class="text-indigo-600 text-xs font-bold uppercase tracking-widest mb-1">Accommodations</p>
+                <h1 class="text-3xl font-extrabold text-gray-900">Real-Time Nearby Search</h1>
+                <p class="text-gray-500 mt-1" id="tracking-status">Acquiring GPS signal...</p>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+                <input id="searchQuery" type="text" placeholder="Search by name, area..." class="px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white w-48">
+                <select id="filterType" class="px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                    <option value="">All Types</option>
+                    <option value="HOTEL">Hotels</option>
+                    <option value="GUEST_HOUSE">Guest Houses</option>
+                    <option value="HOUSE">Houses</option>
+                </select>
+                <select id="sortBy" class="px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                    <option value="distance">Sort: Nearest</option>
+                    <option value="name">Sort: Name A-Z</option>
+                </select>
+                <select id="radiusKm" class="px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white" aria-label="Search radius">
+                    <option value="5">5 km</option>
+                    <option value="10">10 km</option>
+                    <option value="20" selected>20 km</option>
+                    <option value="50">50 km</option>
+                    <option value="100">100 km</option>
+                </select>
+                <button id="refreshLocationButton" class="px-5 py-2.5 bg-indigo-600 text-white font-bold rounded-lg hover:bg-indigo-700 transition shadow-md text-sm flex items-center gap-2" type="button"><i class="fa-solid fa-location-arrow"></i> Center on Me</button>
+            </div>
+        </div>
+
+        <div id="alertBox" class="hidden mb-4 px-4 py-3 rounded-lg text-sm font-semibold"></div>
+        <div id="map" class="map-panel bg-white shadow-lg mb-6"></div>
+
+        <section class="mb-6">
+            <div class="flex justify-between items-center gap-3 mb-4">
+                <div>
+                    <h2 class="text-xl font-bold text-gray-800">Available Properties</h2>
+                    <p class="text-gray-500 text-sm">Select a property to view rooms or estimate driver transport.</p>
+                </div>
+                <span id="resultCount" class="text-gray-400 text-sm">Waiting for location</span>
+            </div>
+            <div id="propertiesGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6"></div>
+        </section>
+
+        <section class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="md:col-span-2 bg-white rounded-2xl shadow-lg border border-gray-100 p-6">
+                <h3 class="text-lg font-bold text-gray-800 mb-3">Transportation Options</h3>
+                <label class="flex items-center gap-3 cursor-pointer">
+                    <input type="checkbox" id="needDriverToggle" class="w-5 h-5 text-indigo-600 focus:ring-indigo-500 rounded">
+                    <span class="font-semibold text-gray-700">I need a driver from my current location</span>
+                </label>
+                <p class="text-gray-500 text-sm mt-2">Enable this after selecting a property to calculate an estimated fare.</p>
+            </div>
+            <div id="driverFareEstimateCard" class="bg-white rounded-2xl shadow-lg border border-gray-100 p-6 hidden">
+                <h6 class="font-bold text-gray-800 mb-3">Driver Fare Estimate</h6>
+                <div id="driverFareContent"></div>
+            </div>
+        </section>
+    </main>
+
+    <div th:replace="~{fragments/common :: footer}"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        var map, userMarker, propertyMarkers = [], driverMarkers = [], currentUserPosition = null, selectedPropertyLocation = null, watchId = null, followUser = true, stompClient = null;
+        var driverIcon = L.divIcon({ html: '<i class="fa-solid fa-truck text-white" style="font-size:14px;line-height:30px;text-align:center;width:30px"></i>', iconSize: [30, 30], iconAnchor: [15, 15], className: 'bg-purple-600 rounded-full shadow-lg border-2 border-white' });
+
+        function showAlert(msg, type) {
+            var box = document.getElementById("alertBox");
+            box.classList.remove("hidden");
+            var colors = { info: "bg-blue-50 text-blue-700 border border-blue-200", success: "bg-green-50 text-green-700 border border-green-200", danger: "bg-red-50 text-red-700 border border-red-200", warning: "bg-yellow-50 text-yellow-700 border border-yellow-200" };
+            box.className = "mb-4 px-4 py-3 rounded-lg text-sm font-semibold " + (colors[type] || colors.info);
+            box.textContent = msg;
+            setTimeout(function() { box.classList.add("hidden"); }, 5000);
+        }
+
+        var alertBox = document.getElementById("alertBox"), propertiesGrid = document.getElementById("propertiesGrid"), resultCount = document.getElementById("resultCount"), radiusKmSelect = document.getElementById("radiusKm"), searchQueryEl = document.getElementById("searchQuery"), filterTypeEl = document.getElementById("filterType"), sortByEl = document.getElementById("sortBy"), refreshLocationButton = document.getElementById("refreshLocationButton"), needDriverToggle = document.getElementById("needDriverToggle"), driverFareEstimateCard = document.getElementById("driverFareEstimateCard"), driverFareContent = document.getElementById("driverFareContent"), trackingStatus = document.getElementById("tracking-status");
+
+        document.addEventListener("DOMContentLoaded", function () {
+            var darEsSalaam = [-6.7924, 39.2083];
+            map = L.map("map", { center: darEsSalaam, zoom: 13, zoomControl: true });
+            L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
+            connectWebSocket();
+            requestBrowserLocation();
+            map.on('dragstart', function() { followUser = false; });
+            refreshLocationButton.addEventListener('click', function() { followUser = true; if (currentUserPosition) map.setView([currentUserPosition.lat, currentUserPosition.lng], 15); });
+        });
+
+        function connectWebSocket() {
+            var socket = new SockJS('/ws-realtime');
+            stompClient = Stomp.over(socket);
+            stompClient.connect({}, function() {
+                stompClient.subscribe('/topic/admin/bookings', function() { if (currentUserPosition) loadNearbyProperties(currentUserPosition.lat, currentUserPosition.lng); });
+                stompClient.subscribe('/topic/admin/accommodations', function() { if (currentUserPosition) loadNearbyProperties(currentUserPosition.lat, currentUserPosition.lng); });
+                stompClient.subscribe('/topic/admin/metrics/refresh', function() { if (currentUserPosition) loadNearbyProperties(currentUserPosition.lat, currentUserPosition.lng); });
+            }, function() { setTimeout(connectWebSocket, 10000); });
+        }
+
+        function requestBrowserLocation() {
+            if (!navigator.geolocation) { trackingStatus.textContent = 'GPS not supported'; showAlert("Your browser does not support GPS location.", "danger"); return; }
+            if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+            trackingStatus.textContent = 'Acquiring GPS signal...';
+            navigator.geolocation.getCurrentPosition(
+                function(p) {
+                    currentUserPosition = { lat: p.coords.latitude, lng: p.coords.longitude };
+                    updateUserMarker(currentUserPosition);
+                    loadNearbyProperties(currentUserPosition.lat, currentUserPosition.lng);
+                    loadAllDrivers();
+                    startWatching();
+                },
+                function(e) { trackingStatus.textContent = 'Location unavailable: ' + e.message; showAlert(e.message || "Location permission denied.", "warning"); startWatching(); },
+                { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
+            );
+        }
+
+        function startWatching() {
+            if (watchId !== null) return;
+            watchId = navigator.geolocation.watchPosition(
+                function(p) {
+                    var newPos = { lat: p.coords.latitude, lng: p.coords.longitude };
+                    if (!currentUserPosition || Math.abs(newPos.lat - currentUserPosition.lat) > 0.0001 || Math.abs(newPos.lng - currentUserPosition.lng) > 0.0001) {
+                        currentUserPosition = newPos;
+                        updateUserMarker(currentUserPosition, true);
+                        loadNearbyProperties(currentUserPosition.lat, currentUserPosition.lng);
+                        trackingStatus.textContent = 'Tracking: ' + currentUserPosition.lat.toFixed(4) + ', ' + currentUserPosition.lng.toFixed(4) + ' (live)';
+                    }
+                },
+                function(e) { trackingStatus.textContent = 'GPS lost: ' + e.message; },
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
+            );
+        }
+
+        function updateUserMarker(pos, moved) {
+            if (followUser || moved) map.setView([pos.lat, pos.lng], followUser ? 15 : undefined);
+            if (userMarker) map.removeLayer(userMarker);
+            userMarker = L.circleMarker([pos.lat, pos.lng], { radius: 10, fillColor: "#4f46e5", fillOpacity: 1, color: "#ffffff", weight: 3, className: 'tracking-dot' }).addTo(map).bindTooltip("Your location").bindPopup('<strong>You are here</strong><br>Lat: ' + pos.lat.toFixed(5) + '<br>Lng: ' + pos.lng.toFixed(5));
+        }
+
+        function loadNearbyProperties(lat, lng) {
+            if (loadPending) return;
+            loadPending = true;
+            if (propertiesGrid.children.length === 0) propertiesGrid.appendChild(loadingOverlay);
+            var url = '/api/accommodations/nearby?latitude=' + encodeURIComponent(lat) + '&longitude=' + encodeURIComponent(lng) + '&radiusKm=' + encodeURIComponent(radiusKmSelect.value) + '&limit=50';
+            var q = searchQueryEl.value.trim();
+            if (q) url += '&query=' + encodeURIComponent(q);
+            var t = filterTypeEl.value;
+            if (t) url += '&type=' + encodeURIComponent(t);
+            url += '&sortBy=' + encodeURIComponent(sortByEl.value);
+            fetch(url, { method: "GET", headers: { "Accept": "application/json" } })
+                .then(function(r) { if (!r.ok) throw new Error("Failed to load."); return r.json(); })
+                .then(function(props) { renderProperties(props); renderPropertyMarkers(props); })
+                .catch(function(e) { loadPending = false; showAlert(e.message, "danger"); if (propertiesGrid.contains(loadingOverlay)) propertiesGrid.removeChild(loadingOverlay); });
+        }
+
+        function loadAllDrivers() {
+            fetch('/api/map/full', { method: "GET", headers: { "Accept": "application/json" } })
+                .then(function(r) { if (!r.ok) return null; return r.json(); })
+                .then(function(data) { if (data && data.drivers) renderDriverMarkers(data.drivers); })
+                .catch(function() {});
+        }
+
+        var loadingOverlay = document.createElement("div");
+        loadingOverlay.className = "col-span-full text-center py-12 text-gray-400";
+        loadingOverlay.innerHTML = '<svg class="animate-spin h-8 w-8 mx-auto mb-2 text-indigo-400" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg><p>Loading properties...</p>';
+        var loadPending = false;
+        function renderProperties(props) {
+            loadPending = false;
+            propertiesGrid.innerHTML = "";
+            resultCount.textContent = props.length + " result" + (props.length === 1 ? "" : "s");
+            if (props.length === 0) { propertiesGrid.innerHTML = '<div class="col-span-full text-center py-12 text-gray-400"><i class="fa-solid fa-building text-4xl mb-4 text-gray-300"></i><p>No nearby properties found.</p></div>'; return; }
+            props.forEach(function(p) {
+                var photoUrl = p.photoUrl || '';
+                var amenities = '';
+                try { var a = JSON.parse(p.amenities || '[]'); if (a.length) amenities = '<div class="flex flex-wrap gap-1.5 mb-3">' + a.slice(0,4).map(function(x) { return '<span class="px-2 py-0.5 bg-gray-100 text-gray-600 text-xs rounded">' + esc(x) + '</span>'; }).join('') + (a.length > 4 ? '<span class="px-2 py-0.5 bg-gray-100 text-gray-400 text-xs rounded">+' + (a.length-4) + '</span>' : '') + '</div>'; } catch(e){}
+                var card = document.createElement("div"); card.className = "";
+                card.innerHTML = '<div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden hover:shadow-xl transition duration-300 cursor-pointer property-card" data-id="' + p.accommodationId + '" data-lat="' + p.latitude + '" data-lng="' + p.longitude + '">' + (photoUrl ? '<img src="' + esc(photoUrl) + '" alt="' + esc(p.accommodationName) + '" class="w-full h-48 object-cover" onerror="this.style.display=\'none\'">' : '<div class="w-full h-48 bg-gradient-to-br from-indigo-100 to-purple-100 flex items-center justify-center"><i class="fa-solid fa-building text-5xl text-indigo-300"></i></div>') + '<div class="p-5"><div class="flex justify-between items-start gap-3 mb-3"><h3 class="text-lg font-bold text-gray-900">' + esc(p.accommodationName) + '</h3><span class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs font-bold rounded-full whitespace-nowrap">' + esc(p.accommodationType.replace("_", " ")) + '</span></div><p class="text-gray-500 text-sm mb-2">' + esc(p.streetAddress || p.district || p.region || "Map location") + '</p>' + amenities + '<div class="flex justify-between border-t border-gray-100 pt-3 mb-3"><div><p class="text-gray-400 text-xs">Distance</p><p class="font-bold text-gray-800">' + Number(p.distanceKm).toFixed(2) + ' km</p></div><div><p class="text-gray-400 text-xs">Phone</p><p class="font-bold text-gray-800">' + esc(p.contactPhone || "N/A") + '</p></div></div><a class="block w-full text-center py-3 bg-indigo-600 text-white font-bold rounded-lg hover:bg-indigo-700 transition shadow-md" href="/accommodations/' + p.accommodationId + '/rooms">View Details & Rooms</a></div></div>';
+                propertiesGrid.appendChild(card);
+            });
+            attachPropertyCardListeners();
+        }
+
+        function renderPropertyMarkers(props) {
+            propertyMarkers.forEach(function(m) { map.removeLayer(m); }); propertyMarkers = [];
+            var bounds = L.latLngBounds();
+            if (currentUserPosition) bounds.extend([currentUserPosition.lat, currentUserPosition.lng]);
+            props.forEach(function(p) {
+                var lat = Number(p.latitude), lng = Number(p.longitude);
+                var color = p.accommodationType === 'HOTEL' ? '#2563eb' : '#059669';
+                var photoHtml = p.photoUrl ? '<img src="' + esc(p.photoUrl) + '" style="width:100%;height:100px;object-fit:cover;border-radius:8px;margin-bottom:6px" onerror="this.style.display=\'none\'">' : '';
+                var marker = L.circleMarker([lat, lng], { radius: 8, fillColor: color, fillOpacity: 1, color: "#ffffff", weight: 2 }).addTo(map).bindTooltip(p.accommodationName).bindPopup('<div style="max-width:260px;font-family:Poppins,sans-serif">' + photoHtml + '<strong>' + esc(p.accommodationName) + '</strong><div style="color:#6b7280;font-size:13px">' + esc(p.accommodationType.replace("_", " ")) + '</div><div style="color:#6b7280;font-size:13px">' + Number(p.distanceKm).toFixed(2) + ' km away</div><a href="/accommodations/' + p.accommodationId + '/rooms" style="color:#4f46e5;font-weight:600">View rooms</a></div>');
+                propertyMarkers.push(marker); bounds.extend([lat, lng]);
+            });
+            if (bounds.isValid() && followUser) map.fitBounds(bounds, { padding: [30, 30] });
+        }
+
+        function renderDriverMarkers(drivers) {
+            driverMarkers.forEach(function(m) { map.removeLayer(m); }); driverMarkers = [];
+            drivers.forEach(function(d) {
+                var lat = Number(d.current_latitude), lng = Number(d.current_longitude);
+                if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+                var status = (d.availability_status || '').toLowerCase();
+                var color = status === 'available' ? '#7c3aed' : status === 'assigned' ? '#f59e0b' : '#6b7280';
+                var marker = L.circleMarker([lat, lng], { radius: 7, fillColor: color, fillOpacity: 1, color: "#ffffff", weight: 2 }).addTo(map).bindTooltip((d.first_name || 'Driver') + ' ' + (d.last_name || '') + ' (' + (d.availability_status || 'unknown') + ')').bindPopup('<div style="font-family:Poppins,sans-serif"><strong>' + esc(d.first_name || '') + ' ' + esc(d.last_name || '') + '</strong><br><span style="color:#6b7280;font-size:13px">' + esc(d.vehicle_type || '') + ' - ' + esc(d.vehicle_registration_number || '') + '</span><br><span style="color:#6b7280;font-size:13px">' + esc(d.phone_number || '') + '</span></div>');
+                driverMarkers.push(marker);
+            });
+        }
+
+        function esc(v) { return String(v).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;"); }
+
+        var debounceTimer;
+        function debouncedLoad() {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(function() {
+                if (currentUserPosition) loadNearbyProperties(currentUserPosition.lat, currentUserPosition.lng);
+            }, 300);
+        }
+        radiusKmSelect.addEventListener("change", function() { if (currentUserPosition) loadNearbyProperties(currentUserPosition.lat, currentUserPosition.lng); });
+        searchQueryEl.addEventListener("input", debouncedLoad);
+        filterTypeEl.addEventListener("change", function() { if (currentUserPosition) loadNearbyProperties(currentUserPosition.lat, currentUserPosition.lng); });
+        sortByEl.addEventListener("change", function() { if (currentUserPosition) loadNearbyProperties(currentUserPosition.lat, currentUserPosition.lng); });
+
+        needDriverToggle.addEventListener("change", function() {
+            if (this.checked) {
+                if (currentUserPosition && selectedPropertyLocation) { calculateDriverFare(currentUserPosition, selectedPropertyLocation); }
+                else { showAlert("Select a property and ensure location is available.", "warning"); this.checked = false; }
+            } else { driverFareEstimateCard.classList.add("hidden"); driverFareContent.innerHTML = ""; }
+        });
+
+        function calculateDriverFare(userPos, propPos) {
+            driverFareContent.innerHTML = '<div class="flex items-center gap-2 text-gray-500"><svg class="animate-spin h-4 w-4" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg> Calculating fare...</div>';
+            driverFareEstimateCard.classList.remove("hidden");
+            fetch('/api/driver-fare-estimate?originLat=' + userPos.lat + '&originLng=' + userPos.lng + '&destLat=' + propPos.lat + '&destLng=' + propPos.lng, { method: "GET", headers: { "Accept": "application/json" } })
+                .then(function(r) { if (!r.ok) throw new Error("Fare calculation failed."); return r.json(); })
+                .then(function(d) {
+                    driverFareContent.innerHTML = '<div class="space-y-3"><div class="flex justify-between"><span class="text-gray-500 text-sm">Distance</span><span class="font-semibold text-gray-800">' + esc(d.distanceText) + '</span></div><div class="flex justify-between"><span class="text-gray-500 text-sm">Travel Time</span><span class="font-semibold text-gray-800">' + esc(d.durationText) + '</span></div><div class="pt-3 border-t"><p class="text-gray-500 text-sm">Estimated Driver Fare</p><p class="text-2xl font-bold text-green-600">' + Number(d.estimatedFareTzs).toLocaleString() + ' ' + d.fareCurrencyCode + '</p></div></div>';
+                })
+                .catch(function(e) { driverFareContent.innerHTML = '<div class="bg-red-50 text-red-700 p-3 rounded-lg text-sm">' + esc(e.message) + '</div>'; needDriverToggle.checked = false; });
+        }
+
+        function attachPropertyCardListeners() {
+            document.querySelectorAll(".property-card").forEach(function(card) {
+                card.addEventListener("click", function() {
+                    var lat = card.getAttribute("data-lat"), lng = card.getAttribute("data-lng");
+                    if (lat && lng) { selectedPropertyLocation = { lat: parseFloat(lat), lng: parseFloat(lng) }; if (needDriverToggle.checked) calculateDriverFare(currentUserPosition, selectedPropertyLocation); }
+                });
+            });
+        }
+    </script>
+    <script>if (window.lucide) lucide.createIcons();</script>
+</body>
+</html>

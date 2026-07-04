@@ -1,0 +1,4 @@
+body.auth-pending { overflow: hidden; }
+body.auth-pending .flex { filter: blur(14px); pointer-events: none; user-select: none; }
+
+#dashboard-map { min-height: 430px; width: 100%; }
